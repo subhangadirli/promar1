@@ -200,9 +200,11 @@ async function main() {
       await eventually(async () => (await fetch(`${posUrl}/api/health`)).ok, 'POS Service health');
     }
 
-    async function api(baseUrl, url, { method = 'GET', key, body, code = 200 } = {}) {
-      const headers = { 'Content-Type': 'application/json' };
+    async function api(baseUrl, url, { method = 'GET', key, token, cookie, headers: extraHeaders, body, code = 200, raw = false } = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(extraHeaders || {}) };
       if (key) headers['X-Promar-Key'] = key;
+      if (token) headers.Authorization = `Bearer ${token}`;
+      if (cookie) headers.Cookie = cookie;
       const response = await fetch(baseUrl + url, {
         method,
         headers,
@@ -210,14 +212,40 @@ async function main() {
       });
       const text = await response.text();
       assert.equal(response.status, code, `${method} ${baseUrl}${url} -> expected ${code}, got ${response.status}: ${text}`);
-      return text ? JSON.parse(text) : undefined;
+      const json = text ? JSON.parse(text) : undefined;
+      return raw ? { json, response } : json;
     }
 
     await startCloud();
 
-    // 1. Health, unknown API route, and optional SPA static serving.
+    // 1. Health, auth status, unknown API route, and optional SPA static serving.
     assert.deepEqual(await api(cloudUrl, '/api/health'), { status: 'ok' });
-    await api(cloudUrl, '/api/nonexistent', { key: adminKey, code: 404 });
+    assert.deepEqual(await api(cloudUrl, '/api/auth/status'), { setupRequired: true });
+    await api(cloudUrl, '/api/auth/me', { code: 401 });
+    await api(cloudUrl, '/api/auth/setup', {
+      method: 'POST', code: 401,
+      body: { employeeName: 'Unauthorized', login: 'badadmin', password: 'Password12345!' }
+    });
+    const bootstrapRes = await api(cloudUrl, '/api/auth/setup', {
+      method: 'POST', key: adminKey, code: 201, raw: true,
+      body: { employeeName: 'Sistem Administratoru', login: 'admin', password: 'AdminPassword123!' }
+    });
+    const adminSession = bootstrapRes.json;
+    assert.ok(adminSession.token && adminSession.user.login === 'admin');
+    assert.ok(adminSession.user.permissions.includes('bo.employees'));
+    const adminSetCookie = bootstrapRes.response.headers.get('set-cookie') || '';
+    assert.match(adminSetCookie, /promar_session=/);
+    assert.match(adminSetCookie, /httponly/i);
+    assert.match(adminSetCookie, /samesite=strict/i);
+    assert.deepEqual(await api(cloudUrl, '/api/auth/status'), { setupRequired: false });
+    await api(cloudUrl, '/api/auth/setup', {
+      method: 'POST', key: adminKey, code: 409,
+      body: { employeeName: 'Second Admin', login: 'admin2', password: 'AdminPassword123!' }
+    });
+    const me = await api(cloudUrl, '/api/auth/me', { token: adminSession.token });
+    assert.equal(me.login, 'admin');
+    const adminToken = adminSession.token;
+    await api(cloudUrl, '/api/nonexistent', { token: adminToken, code: 404 });
     if (hasBackOfficeDist) {
       const rootRes = await fetch(`${cloudUrl}/`);
       assert.equal(rootRes.status, 200);
@@ -332,11 +360,82 @@ async function main() {
     assert.doesNotMatch(JSON.stringify(userManager), /9876|ManagerPassword1!|pinHash|passwordHash/i);
 
     const userBackOfficeOnly = await api(cloudUrl, '/api/users', {
-      method: 'POST', key: adminKey, code: 201,
+      method: 'POST', token: adminToken, code: 201,
       body: { employeeId: empAccountant.id, roleId: managerRole.id, accessMode: 'backoffice', login: 'accountant', password: 'AccountantPassword1!', active: true }
     });
     assert.equal(userBackOfficeOnly.hasPin, false);
     assert.equal(userBackOfficeOnly.hasPassword, true);
+
+    // 3c. Back-office login, cookie CSRF guard, role permission enforcement (403), logout, and rate-limiting.
+    const limitedRole = await api(cloudUrl, '/api/roles', {
+      method: 'POST', token: adminToken, code: 201,
+      body: { name: 'Kataloq Baxıcısı', permissions: ['bo.products'] }
+    });
+    const empViewer = await api(cloudUrl, '/api/employees', {
+      method: 'POST', token: adminToken, code: 201,
+      body: { name: 'Aysel Vəliyeva', job: 'Operator', department: 'İdarəetmə', phone: '', active: true }
+    });
+    const userViewer = await api(cloudUrl, '/api/users', {
+      method: 'POST', token: adminToken, code: 201,
+      body: { employeeId: empViewer.id, roleId: limitedRole.id, accessMode: 'backoffice', login: 'viewer', password: 'ViewerPassword1!', active: true }
+    });
+    assert.equal(userViewer.login, 'viewer');
+
+    await api(cloudUrl, '/api/auth/login', { method: 'POST', code: 401, body: { login: 'viewer', password: 'WrongPassword1!' } });
+    const viewerLogin = await api(cloudUrl, '/api/auth/login', {
+      method: 'POST', code: 200, raw: true,
+      body: { login: 'viewer', password: 'ViewerPassword1!' }
+    });
+    const viewerToken = viewerLogin.json.token;
+    const viewerCookie = (viewerLogin.response.headers.get('set-cookie') || '').split(';')[0];
+    assert.ok(viewerCookie.startsWith('promar_session='));
+
+    // Viewer has bo.products (allowed), but lacks bo.employees / bo.users / bo.roles / bo.report-sales (403 Forbidden!).
+    assert.equal((await api(cloudUrl, '/api/catalog', { token: viewerToken })).length, 3);
+    await api(cloudUrl, '/api/employees', { token: viewerToken, code: 403 });
+    await api(cloudUrl, '/api/users', { token: viewerToken, code: 403 });
+    await api(cloudUrl, '/api/roles', { token: viewerToken, code: 403 });
+    await api(cloudUrl, '/api/sales', { token: viewerToken, code: 403 });
+
+    // Cookie-authenticated mutation without X-Promar-Client header must be rejected with 403 (CSRF guard).
+    await api(cloudUrl, '/api/products', {
+      method: 'POST', cookie: viewerCookie, code: 403,
+      body: { name: 'CSRF Test', category: 'Test', price: 1, sendToKitchen: false, active: true }
+    });
+
+    // Logout immediately invalidates session token.
+    await api(cloudUrl, '/api/auth/logout', { method: 'POST', token: viewerToken, code: 204 });
+    await api(cloudUrl, '/api/catalog', { token: viewerToken, code: 401 });
+
+    // Deactivating a user revokes active sessions immediately.
+    const managerLogin = await api(cloudUrl, '/api/auth/login', {
+      method: 'POST', code: 200,
+      body: { login: 'manager1', password: 'ManagerPassword1!' }
+    });
+    assert.equal((await api(cloudUrl, '/api/employees', { token: managerLogin.token })).length, 5);
+    await api(cloudUrl, `/api/users/${userManager.id}`, {
+      method: 'PUT', token: adminToken, code: 200,
+      body: { employeeId: empManager.id, roleId: managerRole.id, accessMode: 'both', login: 'manager1', active: false }
+    });
+    await api(cloudUrl, '/api/employees', { token: managerLogin.token, code: 401 });
+    await api(cloudUrl, `/api/users/${userManager.id}`, {
+      method: 'PUT', token: adminToken, code: 200,
+      body: { employeeId: empManager.id, roleId: managerRole.id, accessMode: 'both', login: 'manager1', active: true }
+    });
+
+    // Brute-force login rate limiter blocks after 10 consecutive failures with 429.
+    for (let i = 0; i < 10; i++) {
+      await api(cloudUrl, '/api/auth/login', { method: 'POST', code: 401, body: { login: 'nonexistent_user', password: 'WrongPassword1!' } });
+    }
+    const blockedRes = await api(cloudUrl, '/api/auth/login', {
+      method: 'POST', code: 429, raw: true,
+      body: { login: 'nonexistent_user', password: 'WrongPassword1!' }
+    });
+    assert.ok(Number(blockedRes.response.headers.get('retry-after')) >= 1);
+
+    await api(cloudUrl, `/api/users/${userViewer.id}`, { method: 'DELETE', token: adminToken, code: 204 });
+    await api(cloudUrl, `/api/employees/${empViewer.id}`, { method: 'DELETE', token: adminToken, code: 204 });
+    await api(cloudUrl, `/api/roles/${limitedRole.id}`, { method: 'DELETE', token: adminToken, code: 204 });
 
     // Keep existing secrets when omitted on update, and protect referenced rows on delete.
     const updatedWaiter = await api(cloudUrl, `/api/users/${userWaiter.id}`, {
@@ -349,7 +448,7 @@ async function main() {
 
     await api(cloudUrl, '/api/pos/staff', { key: adminKey, code: 401 });
     const posStaffSnapshot = await api(cloudUrl, '/api/pos/staff', { key: posKey });
-    assert.equal(posStaffSnapshot.roles.length, 2);
+    assert.equal(posStaffSnapshot.roles.length, 3); // Administrator + Ofisiant + Menecer
     assert.equal(posStaffSnapshot.users.length, 2, 'backoffice-only user must not sync to POS');
     assert.ok(posStaffSnapshot.users.every(u => u.pinHash.startsWith('pbkdf2-sha256$')));
     assert.doesNotMatch(JSON.stringify(posStaffSnapshot), /1234|9876|ManagerPassword1!|AccountantPassword1!|passwordHash/i);

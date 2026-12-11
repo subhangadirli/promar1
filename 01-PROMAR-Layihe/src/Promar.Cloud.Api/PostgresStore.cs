@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Npgsql;
 using NpgsqlTypes;
@@ -14,6 +16,8 @@ internal sealed class PostgresStore(NpgsqlDataSource dataSource)
 {
     private const long SchemaLockId = 1720341184;
     private const long UserMutationLockId = 1720341185;
+    private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(12);
+    private static readonly string DummyPasswordHash = SecretHash.HashPassword("promar-timing-guard-placeholder");
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task InitializeAsync(CancellationToken ct)
@@ -67,6 +71,14 @@ internal sealed class PostgresStore(NpgsqlDataSource dataSource)
                 changed_at timestamptz NOT NULL DEFAULT now()
             );
             CREATE UNIQUE INDEX IF NOT EXISTS promar_users_login_idx ON promar_users (LOWER(login)) WHERE login IS NOT NULL;
+            CREATE TABLE IF NOT EXISTS promar_sessions (
+                token_hash text PRIMARY KEY,
+                user_id uuid NOT NULL REFERENCES promar_users(id) ON DELETE CASCADE,
+                created_at timestamptz NOT NULL DEFAULT now(),
+                expires_at timestamptz NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS promar_sessions_user_id_idx ON promar_sessions (user_id);
+            CREATE INDEX IF NOT EXISTS promar_sessions_expires_at_idx ON promar_sessions (expires_at);
             """, connection, transaction);
         await command.ExecuteNonQueryAsync(ct);
         await transaction.CommitAsync(ct);
@@ -388,6 +400,13 @@ internal sealed class PostgresStore(NpgsqlDataSource dataSource)
             throw new CloudException(StatusCodes.Status400BadRequest, "Seçilmiş işçi və ya hüquq rolu tapılmadı.");
         }
 
+        if (!create && (password is not null || !active || !allowsBackOffice))
+        {
+            await using var revoke = new NpgsqlCommand("DELETE FROM promar_sessions WHERE user_id = $1", connection, transaction);
+            revoke.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = id });
+            await revoke.ExecuteNonQueryAsync(ct);
+        }
+
         UserDto result;
         await using (var read = new NpgsqlCommand("""
             SELECT u.id, u.serial, u.employee_id, e.name, u.role_id, r.name,
@@ -453,6 +472,207 @@ internal sealed class PostgresStore(NpgsqlDataSource dataSource)
         await transaction.CommitAsync(ct);
         return new PosStaffSnapshotDto(roles.ToArray(), users.ToArray());
     }
+
+    public async Task<bool> HasBackOfficeUsersAsync(CancellationToken ct)
+    {
+        await using var command = dataSource.CreateCommand(
+            "SELECT EXISTS (SELECT 1 FROM promar_users WHERE access_mode IN ('backoffice', 'both'))");
+        return await command.ExecuteScalarAsync(ct) is true;
+    }
+
+    public async Task<AuthSessionDto> BootstrapAdminAsync(
+        string employeeName, string login, string password, string? pin, CancellationToken ct)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using (var lockCmd = new NpgsqlCommand($"SELECT pg_advisory_xact_lock({UserMutationLockId});", connection, transaction))
+            await lockCmd.ExecuteNonQueryAsync(ct);
+
+        await using (var existsCmd = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM promar_users WHERE access_mode IN ('backoffice', 'both'))", connection, transaction))
+        {
+            if (await existsCmd.ExecuteScalarAsync(ct) is true)
+                throw new CloudException(StatusCodes.Status409Conflict, "İlkin administrator hesabı artıq yaradılıb.");
+        }
+
+        Guid roleId;
+        const string roleName = "Administrator";
+        var allPermissionsJson = JsonSerializer.Serialize(PermissionKeys.All, Json);
+        await using (var findRole = new NpgsqlCommand(
+            "SELECT id FROM promar_roles WHERE LOWER(name) = LOWER($1) LIMIT 1", connection, transaction))
+        {
+            findRole.Parameters.Add(new NpgsqlParameter<string> { TypedValue = roleName });
+            var existingRole = await findRole.ExecuteScalarAsync(ct);
+            if (existingRole is Guid found)
+            {
+                roleId = found;
+                await using var updateRole = new NpgsqlCommand(
+                    "UPDATE promar_roles SET permissions = $2, changed_at = now() WHERE id = $1", connection, transaction);
+                updateRole.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = roleId });
+                updateRole.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Jsonb, Value = allPermissionsJson });
+                await updateRole.ExecuteNonQueryAsync(ct);
+            }
+            else
+            {
+                roleId = Guid.NewGuid();
+                await using var insertRole = new NpgsqlCommand(
+                    "INSERT INTO promar_roles (id, name, permissions) VALUES ($1, $2, $3)", connection, transaction);
+                insertRole.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = roleId });
+                insertRole.Parameters.Add(new NpgsqlParameter<string> { TypedValue = roleName });
+                insertRole.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Jsonb, Value = allPermissionsJson });
+                await insertRole.ExecuteNonQueryAsync(ct);
+            }
+        }
+
+        var employeeId = Guid.NewGuid();
+        await using (var insertEmployee = new NpgsqlCommand("""
+            INSERT INTO promar_employees (id, name, job, department, phone, active)
+            VALUES ($1, $2, 'Administrator', 'İdarəetmə', '', true)
+            """, connection, transaction))
+        {
+            insertEmployee.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = employeeId });
+            insertEmployee.Parameters.Add(new NpgsqlParameter<string> { TypedValue = employeeName });
+            await insertEmployee.ExecuteNonQueryAsync(ct);
+        }
+
+        var accessMode = pin is not null ? AccessModes.Both : AccessModes.BackOffice;
+        string? pinHash = null;
+        if (pin is not null)
+        {
+            await EnsurePinUniqueAsync(connection, transaction, Guid.Empty, pin, ct);
+            pinHash = SecretHash.HashPin(pin);
+        }
+
+        var userId = Guid.NewGuid();
+        int userSerial;
+        await using (var insertUser = new NpgsqlCommand("""
+            INSERT INTO promar_users (id, employee_id, role_id, access_mode, login, password_hash, pin_hash, active)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, true)
+            RETURNING serial
+            """, connection, transaction))
+        {
+            insertUser.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = userId });
+            insertUser.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = employeeId });
+            insertUser.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = roleId });
+            insertUser.Parameters.Add(new NpgsqlParameter<string> { TypedValue = accessMode });
+            insertUser.Parameters.Add(new NpgsqlParameter<string> { TypedValue = login });
+            insertUser.Parameters.Add(new NpgsqlParameter<string> { TypedValue = SecretHash.HashPassword(password) });
+            insertUser.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)pinHash ?? DBNull.Value });
+            userSerial = Convert.ToInt32(await insertUser.ExecuteScalarAsync(ct));
+        }
+
+        var user = new AuthUserDto(userId, userSerial, employeeId, employeeName, roleId, roleName, accessMode, login, PermissionKeys.All);
+        var session = await CreateSessionAsync(connection, transaction, user, ct);
+        await transaction.CommitAsync(ct);
+        return session;
+    }
+
+    public async Task<AuthSessionDto?> AuthenticateBackOfficeAsync(string login, string password, CancellationToken ct)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var select = new NpgsqlCommand("""
+            SELECT u.id, u.serial, u.employee_id, e.name, u.role_id, r.name,
+                   u.access_mode, COALESCE(u.login, ''), u.password_hash, u.active, e.active, r.permissions
+            FROM promar_users u
+            JOIN promar_employees e ON e.id = u.employee_id
+            JOIN promar_roles r ON r.id = u.role_id
+            WHERE LOWER(u.login) = LOWER($1)
+            LIMIT 1
+            """, connection);
+        select.Parameters.Add(new NpgsqlParameter<string> { TypedValue = login });
+
+        AuthUserDto? user = null;
+        string? passwordHash = null;
+        var canLogin = false;
+        await using (var reader = await select.ExecuteReaderAsync(ct))
+        {
+            if (await reader.ReadAsync(ct))
+            {
+                var accessMode = reader.GetString(6);
+                passwordHash = reader.IsDBNull(8) ? null : reader.GetString(8);
+                canLogin = AccessModes.AllowsBackOffice(accessMode) && reader.GetBoolean(9) && reader.GetBoolean(10) && passwordHash is not null;
+                var permissions = JsonSerializer.Deserialize<string[]>(reader.GetString(11), Json) ?? [];
+                user = new AuthUserDto(
+                    reader.GetGuid(0), reader.GetInt32(1), reader.GetGuid(2), reader.GetString(3),
+                    reader.GetGuid(4), reader.GetString(5), accessMode, reader.GetString(7), permissions);
+            }
+        }
+
+        // Always perform PBKDF2 verification to reduce login enumeration timing differences.
+        var verified = SecretHash.Verify(password, passwordHash ?? DummyPasswordHash);
+        if (!canLogin || !verified || user is null)
+            return null;
+
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        var session = await CreateSessionAsync(connection, transaction, user, ct);
+        await transaction.CommitAsync(ct);
+        return session;
+    }
+
+    public async Task<AuthUserDto?> ValidateSessionAsync(string token, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(token) || token.Length > 256)
+            return null;
+
+        await using var command = dataSource.CreateCommand("""
+            SELECT u.id, u.serial, u.employee_id, e.name, u.role_id, r.name,
+                   u.access_mode, COALESCE(u.login, ''), r.permissions
+            FROM promar_sessions s
+            JOIN promar_users u ON u.id = s.user_id
+            JOIN promar_employees e ON e.id = u.employee_id
+            JOIN promar_roles r ON r.id = u.role_id
+            WHERE s.token_hash = $1
+              AND s.expires_at > now()
+              AND u.active = true
+              AND e.active = true
+              AND u.access_mode IN ('backoffice', 'both')
+            LIMIT 1
+            """);
+        command.Parameters.Add(new NpgsqlParameter<string> { TypedValue = HashToken(token) });
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct))
+            return null;
+
+        var permissions = JsonSerializer.Deserialize<string[]>(reader.GetString(8), Json) ?? [];
+        return new AuthUserDto(
+            reader.GetGuid(0), reader.GetInt32(1), reader.GetGuid(2), reader.GetString(3),
+            reader.GetGuid(4), reader.GetString(5), reader.GetString(6), reader.GetString(7), permissions);
+    }
+
+    public async Task DeleteSessionAsync(string token, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(token) || token.Length > 256)
+            return;
+
+        await using var command = dataSource.CreateCommand("DELETE FROM promar_sessions WHERE token_hash = $1");
+        command.Parameters.Add(new NpgsqlParameter<string> { TypedValue = HashToken(token) });
+        await command.ExecuteNonQueryAsync(ct);
+    }
+
+    private static async Task<AuthSessionDto> CreateSessionAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, AuthUserDto user, CancellationToken ct)
+    {
+        await using (var cleanup = new NpgsqlCommand("DELETE FROM promar_sessions WHERE expires_at <= now()", connection, transaction))
+            await cleanup.ExecuteNonQueryAsync(ct);
+
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            .Replace('+', '-').Replace('/', '_').TrimEnd('=');
+        var expiresAt = DateTimeOffset.UtcNow.Add(SessionLifetime);
+
+        await using var insert = new NpgsqlCommand("""
+            INSERT INTO promar_sessions (token_hash, user_id, expires_at)
+            VALUES ($1, $2, $3)
+            """, connection, transaction);
+        insert.Parameters.Add(new NpgsqlParameter<string> { TypedValue = HashToken(token) });
+        insert.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = user.UserId });
+        insert.Parameters.Add(new NpgsqlParameter<DateTimeOffset> { TypedValue = expiresAt });
+        await insert.ExecuteNonQueryAsync(ct);
+
+        return new AuthSessionDto(token, expiresAt, user);
+    }
+
+    private static string HashToken(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     private static async Task EnsurePinUniqueAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, Guid excludedUserId, string pin, CancellationToken ct)

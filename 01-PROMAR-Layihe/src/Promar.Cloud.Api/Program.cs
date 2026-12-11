@@ -9,17 +9,27 @@ if (string.IsNullOrWhiteSpace(database))
 
 var adminKey = builder.Configuration["Cloud:AdminKey"];
 var posKey = builder.Configuration["Cloud:PosKey"];
-if (!builder.Environment.IsDevelopment() &&
-    (string.IsNullOrWhiteSpace(adminKey) || adminKey.Length < 32 ||
-     string.IsNullOrWhiteSpace(posKey) || posKey.Length < 32 || adminKey == posKey))
+var bootstrapLogin = builder.Configuration["Cloud:BootstrapAdminLogin"];
+var bootstrapPassword = builder.Configuration["Cloud:BootstrapAdminPassword"];
+var bootstrapName = builder.Configuration["Cloud:BootstrapAdminName"] ?? "Sistem Administratoru";
+
+if (!builder.Environment.IsDevelopment())
 {
-    throw new InvalidOperationException("Configure distinct Cloud__AdminKey and Cloud__PosKey values of at least 32 characters.");
+    if (string.IsNullOrWhiteSpace(posKey) || posKey.Length < 32)
+        throw new InvalidOperationException("Configure Cloud__PosKey of at least 32 characters.");
+    if (!string.IsNullOrWhiteSpace(adminKey) && (adminKey.Length < 32 || adminKey == posKey))
+        throw new InvalidOperationException("Configure Cloud__AdminKey of at least 32 characters distinct from Cloud__PosKey.");
+    if (!string.IsNullOrWhiteSpace(bootstrapPassword) && bootstrapPassword.Length < 12)
+        throw new InvalidOperationException("Configure Cloud__BootstrapAdminPassword of at least 12 characters.");
+    if (string.IsNullOrWhiteSpace(adminKey) && string.IsNullOrWhiteSpace(bootstrapPassword))
+        throw new InvalidOperationException("Configure either Cloud__AdminKey or Cloud__BootstrapAdminPassword in Production.");
 }
 
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1024 * 1024);
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(database));
 builder.Services.AddSingleton<PostgresStore>();
+builder.Services.AddSingleton(_ => new AuthRateLimiter(maxFailures: 10, windowMinutes: 15));
 
 var app = builder.Build();
 app.UseExceptionHandler();
@@ -44,36 +54,133 @@ if (app.Environment.WebRootFileProvider.GetFileInfo("index.html").Exists)
 var access = new PilotAccess(adminKey, posKey, app.Environment.IsDevelopment());
 var api = app.MapGroup("/api");
 api.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+
+api.MapGet("/auth/status", async (PostgresStore store, CancellationToken ct) =>
+    Results.Ok(new AuthStatusDto(!await store.HasBackOfficeUsersAsync(ct))));
+api.MapPost("/auth/setup", (BootstrapSetupRequest request, HttpContext http, PostgresStore store, CancellationToken ct) =>
+    SetupAdmin(request, http, access, store, ct));
+api.MapPost("/auth/login", Login);
+access.ProtectSession(api.MapGet("/auth/me", (HttpContext http) =>
+    Results.Ok((AuthUserDto)http.Items[PilotAccess.UserItemKey]!)));
+api.MapPost("/auth/logout", Logout);
+
 access.Protect(api.MapGet("/catalog", (PostgresStore store, CancellationToken ct) =>
-    store.GetCatalogAsync(ct)), Access.Admin | Access.Pos);
-access.Protect(api.MapPost("/products", CreateProduct), Access.Admin);
-access.Protect(api.MapPut("/products/{id:guid}", UpdateProduct), Access.Admin);
-access.Protect(api.MapGet("/sales", GetSales), Access.Admin);
+    store.GetCatalogAsync(ct)), Access.Admin | Access.Pos,
+    PermissionKeys.BoProducts, PermissionKeys.BoReady, PermissionKeys.BoProduction, PermissionKeys.BoRaw);
+access.Protect(api.MapPost("/products", CreateProduct), Access.Admin, PermissionKeys.BoProducts);
+access.Protect(api.MapPut("/products/{id:guid}", UpdateProduct), Access.Admin, PermissionKeys.BoProducts);
+access.Protect(api.MapGet("/sales", GetSales), Access.Admin, PermissionKeys.BoReportSales);
 access.Protect(api.MapPost("/sales", SaveSale), Access.Pos);
 
-access.Protect(api.MapGet("/permissions", () => Results.Ok(PermissionKeys.All)), Access.Admin);
-access.Protect(api.MapGet("/roles", (PostgresStore store, CancellationToken ct) => store.GetRolesAsync(ct)), Access.Admin);
-access.Protect(api.MapPost("/roles", CreateRole), Access.Admin);
-access.Protect(api.MapPut("/roles/{id:guid}", UpdateRole), Access.Admin);
-access.Protect(api.MapDelete("/roles/{id:guid}", DeleteRole), Access.Admin);
+access.Protect(api.MapGet("/permissions", () => Results.Ok(PermissionKeys.All)), Access.Admin,
+    PermissionKeys.BoRoles, PermissionKeys.BoUsers, PermissionKeys.BoEmployees);
+access.Protect(api.MapGet("/roles", (PostgresStore store, CancellationToken ct) =>
+    store.GetRolesAsync(ct)), Access.Admin, PermissionKeys.BoRoles, PermissionKeys.BoUsers);
+access.Protect(api.MapPost("/roles", CreateRole), Access.Admin, PermissionKeys.BoRoles);
+access.Protect(api.MapPut("/roles/{id:guid}", UpdateRole), Access.Admin, PermissionKeys.BoRoles);
+access.Protect(api.MapDelete("/roles/{id:guid}", DeleteRole), Access.Admin, PermissionKeys.BoRoles);
 
-access.Protect(api.MapGet("/employees", (PostgresStore store, CancellationToken ct) => store.GetEmployeesAsync(ct)), Access.Admin);
-access.Protect(api.MapPost("/employees", CreateEmployee), Access.Admin);
-access.Protect(api.MapPut("/employees/{id:guid}", UpdateEmployee), Access.Admin);
-access.Protect(api.MapDelete("/employees/{id:guid}", DeleteEmployee), Access.Admin);
+access.Protect(api.MapGet("/employees", (PostgresStore store, CancellationToken ct) =>
+    store.GetEmployeesAsync(ct)), Access.Admin, PermissionKeys.BoEmployees, PermissionKeys.BoUsers);
+access.Protect(api.MapPost("/employees", CreateEmployee), Access.Admin, PermissionKeys.BoEmployees);
+access.Protect(api.MapPut("/employees/{id:guid}", UpdateEmployee), Access.Admin, PermissionKeys.BoEmployees);
+access.Protect(api.MapDelete("/employees/{id:guid}", DeleteEmployee), Access.Admin, PermissionKeys.BoEmployees);
 
-access.Protect(api.MapGet("/users", (PostgresStore store, CancellationToken ct) => store.GetUsersAsync(ct)), Access.Admin);
-access.Protect(api.MapPost("/users", CreateUser), Access.Admin);
-access.Protect(api.MapPut("/users/{id:guid}", UpdateUser), Access.Admin);
-access.Protect(api.MapDelete("/users/{id:guid}", DeleteUser), Access.Admin);
+access.Protect(api.MapGet("/users", (PostgresStore store, CancellationToken ct) =>
+    store.GetUsersAsync(ct)), Access.Admin, PermissionKeys.BoUsers);
+access.Protect(api.MapPost("/users", CreateUser), Access.Admin, PermissionKeys.BoUsers);
+access.Protect(api.MapPut("/users/{id:guid}", UpdateUser), Access.Admin, PermissionKeys.BoUsers);
+access.Protect(api.MapDelete("/users/{id:guid}", DeleteUser), Access.Admin, PermissionKeys.BoUsers);
 
 access.Protect(api.MapGet("/pos/staff", (PostgresStore store, CancellationToken ct) =>
     store.GetPosStaffSnapshotAsync(ct)), Access.Pos);
 
 app.MapFallback("/api/{**path}", () => Results.NotFound());
 
-await app.Services.GetRequiredService<PostgresStore>().InitializeAsync(app.Lifetime.ApplicationStopping);
+var store = app.Services.GetRequiredService<PostgresStore>();
+await store.InitializeAsync(app.Lifetime.ApplicationStopping);
+if (!string.IsNullOrWhiteSpace(bootstrapPassword) && !await store.HasBackOfficeUsersAsync(app.Lifetime.ApplicationStopping))
+{
+    var login = string.IsNullOrWhiteSpace(bootstrapLogin) ? "admin" : bootstrapLogin.Trim();
+    if (!IsValidLogin(login) || !IsValidPassword(bootstrapPassword) || bootstrapName.Trim() is not { Length: > 0 and <= 100 })
+        throw new InvalidOperationException("Cloud__BootstrapAdminLogin / Cloud__BootstrapAdminPassword values are invalid.");
+
+    await store.BootstrapAdminAsync(bootstrapName.Trim(), login, bootstrapPassword, pin: null, app.Lifetime.ApplicationStopping);
+}
+
 await app.RunAsync();
+
+static async Task<IResult> SetupAdmin(
+    BootstrapSetupRequest request, HttpContext http, PilotAccess access, PostgresStore store, CancellationToken ct)
+{
+    if (!access.CanBootstrapSetup(http))
+        return Results.Json(new { message = "İlkin administrator quraşdırması üçün servis açarı tələb olunur." },
+            statusCode: StatusCodes.Status401Unauthorized);
+
+    var employeeName = request.EmployeeName?.Trim();
+    var login = request.Login?.Trim();
+    string? pin = string.IsNullOrWhiteSpace(request.Pin) ? null : request.Pin.Trim();
+    if (employeeName is not { Length: > 0 and <= 100 } || employeeName.Any(char.IsControl) ||
+        !IsValidLogin(login) || !IsValidPassword(request.Password) ||
+        (pin is not null && !IsValidPin(pin)))
+    {
+        return Results.BadRequest(new { message = "Ad, giriş adı (2–60 simvol), parol (8–128 simvol) və varsa PIN (4–8 rəqəm) düzgün olmalıdır." });
+    }
+
+    var session = await store.BootstrapAdminAsync(employeeName, login!, request.Password, pin, ct);
+    PilotAccess.SetSessionCookie(http, session);
+    return Results.Created("/api/auth/me", session);
+}
+
+static async Task<IResult> Login(
+    LoginRequest request, HttpContext http, PostgresStore store, AuthRateLimiter limiter, CancellationToken ct)
+{
+    var login = request.Login?.Trim() ?? "";
+    var password = request.Password ?? "";
+    var ipKey = $"ip:{http.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
+    var loginKey = $"login:{login.ToLowerInvariant()}";
+
+    var ipBlocked = limiter.IsBlocked(ipKey, out var retryIp);
+    var loginBlocked = limiter.IsBlocked(loginKey, out var retryLogin);
+    if (ipBlocked || loginBlocked)
+    {
+        var retryAfter = Math.Max(retryIp, retryLogin);
+        http.Response.Headers.RetryAfter = retryAfter.ToString();
+        return Results.Json(new { message = "Çoxsaylı uğursuz giriş cəhdi. Bir qədər sonra yenidən yoxlayın." },
+            statusCode: StatusCodes.Status429TooManyRequests);
+    }
+
+    if (!IsValidLogin(login) || password.Length is < 1 or > 128)
+    {
+        limiter.RecordFailure(ipKey);
+        return Results.Json(new { message = "Giriş adı və ya parol yanlışdır." }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    var session = await store.AuthenticateBackOfficeAsync(login, password, ct);
+    if (session is null)
+    {
+        limiter.RecordFailure(ipKey);
+        limiter.RecordFailure(loginKey);
+        return Results.Json(new { message = "Giriş adı və ya parol yanlışdır." }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    limiter.Reset(ipKey);
+    limiter.Reset(loginKey);
+    PilotAccess.SetSessionCookie(http, session);
+    return Results.Ok(session);
+}
+
+static async Task<IResult> Logout(HttpContext http, PostgresStore store, CancellationToken ct)
+{
+    var (token, fromCookie) = PilotAccess.ExtractSessionToken(http.Request);
+    if (fromCookie && !string.Equals(http.Request.Headers["X-Promar-Client"].ToString(), "backoffice", StringComparison.Ordinal))
+        return Results.Json(new { message = "Sorğu təhlükəsizlik başlığı tələb edir." }, statusCode: StatusCodes.Status403Forbidden);
+
+    if (token is not null)
+        await store.DeleteSessionAsync(token, ct);
+    PilotAccess.ClearSessionCookie(http);
+    return Results.NoContent();
+}
 
 static async Task<IResult> CreateProduct(SaveProductRequest request, PostgresStore store, CancellationToken ct)
 {
@@ -265,8 +372,7 @@ static bool TryValidateUser(
     if (AccessModes.AllowsBackOffice(request.AccessMode))
     {
         var candidateLogin = request.Login?.Trim();
-        if (candidateLogin is not { Length: >= 2 and <= 60 } ||
-            candidateLogin.Any(char.IsControl) || candidateLogin.Any(char.IsWhiteSpace))
+        if (!IsValidLogin(candidateLogin))
         {
             error = "Giriş adı 2–60 simvol arasında və boşluqsuz olmalıdır.";
             return false;
@@ -275,7 +381,7 @@ static bool TryValidateUser(
 
         if (!string.IsNullOrEmpty(request.Password))
         {
-            if (request.Password.Length is < 8 or > 128 || request.Password.Any(char.IsControl))
+            if (!IsValidPassword(request.Password))
             {
                 error = "Parol 8–128 simvol arasında olmalıdır.";
                 return false;
@@ -286,7 +392,7 @@ static bool TryValidateUser(
 
     if (AccessModes.AllowsPos(request.AccessMode) && !string.IsNullOrEmpty(request.Pin))
     {
-        if (request.Pin.Length is < 4 or > 8 || request.Pin.Any(ch => ch is < '0' or > '9'))
+        if (!IsValidPin(request.Pin))
         {
             error = "PIN kod 4–8 rəqəmdən ibarət olmalıdır.";
             return false;
@@ -296,5 +402,14 @@ static bool TryValidateUser(
 
     return true;
 }
+
+static bool IsValidLogin(string? login) =>
+    login is { Length: >= 2 and <= 60 } && !login.Any(char.IsControl) && !login.Any(char.IsWhiteSpace);
+
+static bool IsValidPassword(string? password) =>
+    password is { Length: >= 8 and <= 128 } && !password.Any(char.IsControl);
+
+static bool IsValidPin(string? pin) =>
+    pin is { Length: >= 4 and <= 8 } && pin.All(ch => ch is >= '0' and <= '9');
 
 static bool IsMoney(decimal amount) => amount is >= 0 and <= 999_999_999.99m && decimal.Round(amount, 2) == amount;
