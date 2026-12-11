@@ -62,6 +62,20 @@ internal sealed class PosStore(PosOptions options) : IDisposable
                 attempts INTEGER NOT NULL DEFAULT 0,
                 available_at INTEGER NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS pos_roles (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                permissions TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS pos_users (
+                user_id TEXT PRIMARY KEY,
+                employee_id TEXT NOT NULL,
+                employee_name TEXT NOT NULL,
+                role_id TEXT NOT NULL REFERENCES pos_roles(id),
+                role_name TEXT NOT NULL,
+                pin_hash TEXT NOT NULL,
+                active INTEGER NOT NULL CHECK (active IN (0, 1))
+            );
             CREATE INDEX IF NOT EXISTS ix_print_jobs_status ON print_jobs(status, kind, available_at);
             CREATE INDEX IF NOT EXISTS ix_sales_cloud_sent_at ON sales(cloud_sent_at);
             """))
@@ -272,6 +286,106 @@ internal sealed class PosStore(PosOptions options) : IDisposable
                 VALUES ($id, $name, $category, $price, $kitchen, $active);
                 """, ("$id", product.Id.ToString()), ("$name", product.Name), ("$category", product.Category),
                 ("$price", Money.ToCents(product.Price)), ("$kitchen", product.SendToKitchen), ("$active", product.Active));
+            insert.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
+    public IReadOnlyList<PosStaffMemberDto> ReadStaff()
+    {
+        using var connection = Open();
+        using var select = Command(connection, null, """
+            SELECT u.user_id, u.employee_id, u.employee_name, u.role_id, u.role_name, r.permissions, u.active
+            FROM pos_users u
+            JOIN pos_roles r ON r.id = u.role_id
+            ORDER BY u.employee_name, u.user_id;
+            """);
+        using var reader = select.ExecuteReader();
+        var staff = new List<PosStaffMemberDto>();
+        while (reader.Read())
+        {
+            var permissions = JsonSerializer.Deserialize<string[]>(reader.GetString(5), JsonOptions) ?? [];
+            staff.Add(new PosStaffMemberDto(
+                Guid.Parse(reader.GetString(0)),
+                Guid.Parse(reader.GetString(1)),
+                reader.GetString(2),
+                Guid.Parse(reader.GetString(3)),
+                reader.GetString(4),
+                permissions,
+                reader.GetBoolean(6)));
+        }
+
+        return staff;
+    }
+
+    internal int CountStaff()
+    {
+        using var connection = Open();
+        using var count = Command(connection, null, "SELECT COUNT(*) FROM pos_users;");
+        return Convert.ToInt32(count.ExecuteScalar());
+    }
+
+    internal void ReplaceStaff(PosStaffSnapshotDto snapshot)
+    {
+        if (snapshot.Roles is null || snapshot.Users is null || snapshot.Roles.Length > 2_000 || snapshot.Users.Length > 5_000)
+            throw new PosException(502, "Server personal məlumatının formatı düzgün deyil.");
+
+        var normalizedRoles = new List<(Guid Id, string Name, string[] Permissions)>(snapshot.Roles.Length);
+        var roleIds = new HashSet<Guid>();
+        foreach (var role in snapshot.Roles)
+        {
+            if (role is null || role.Id == Guid.Empty || !roleIds.Add(role.Id) ||
+                role.Name is not { Length: > 0 and <= 80 } || string.IsNullOrWhiteSpace(role.Name) || role.Name.Any(char.IsControl) ||
+                PermissionKeys.TryNormalize(role.Permissions) is not { } permissions)
+            {
+                throw new PosException(502, "Server rol məlumatının formatı düzgün deyil.");
+            }
+            normalizedRoles.Add((role.Id, role.Name.Trim(), permissions));
+        }
+
+        var userIds = new HashSet<Guid>();
+        foreach (var user in snapshot.Users)
+        {
+            if (user is null || user.UserId == Guid.Empty || user.EmployeeId == Guid.Empty || !userIds.Add(user.UserId) ||
+                !roleIds.Contains(user.RoleId) ||
+                user.EmployeeName is not { Length: > 0 and <= 100 } || string.IsNullOrWhiteSpace(user.EmployeeName) || user.EmployeeName.Any(char.IsControl) ||
+                user.RoleName is not { Length: > 0 and <= 80 } || string.IsNullOrWhiteSpace(user.RoleName) || user.RoleName.Any(char.IsControl) ||
+                !SecretHash.IsValidFormat(user.PinHash))
+            {
+                throw new PosException(502, "Server personal məlumatının formatı düzgün deyil.");
+            }
+        }
+
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        using (var clearUsers = Command(connection, transaction, "DELETE FROM pos_users;"))
+            clearUsers.ExecuteNonQuery();
+        using (var clearRoles = Command(connection, transaction, "DELETE FROM pos_roles;"))
+            clearRoles.ExecuteNonQuery();
+
+        foreach (var role in normalizedRoles)
+        {
+            using var insert = Command(connection, transaction, """
+                INSERT INTO pos_roles (id, name, permissions) VALUES ($id, $name, $permissions);
+                """, ("$id", role.Id.ToString()), ("$name", role.Name),
+                ("$permissions", JsonSerializer.Serialize(role.Permissions, JsonOptions)));
+            insert.ExecuteNonQuery();
+        }
+
+        foreach (var user in snapshot.Users)
+        {
+            using var insert = Command(connection, transaction, """
+                INSERT INTO pos_users (user_id, employee_id, employee_name, role_id, role_name, pin_hash, active)
+                VALUES ($userId, $employeeId, $employeeName, $roleId, $roleName, $pinHash, $active);
+                """,
+                ("$userId", user.UserId.ToString()),
+                ("$employeeId", user.EmployeeId.ToString()),
+                ("$employeeName", user.EmployeeName.Trim()),
+                ("$roleId", user.RoleId.ToString()),
+                ("$roleName", user.RoleName.Trim()),
+                ("$pinHash", user.PinHash),
+                ("$active", user.Active ? 1 : 0));
             insert.ExecuteNonQuery();
         }
 

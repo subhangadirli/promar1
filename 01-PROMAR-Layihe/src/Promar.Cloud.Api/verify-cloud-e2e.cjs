@@ -6,6 +6,7 @@ const { mkdir, mkdtemp, rm } = require('node:fs/promises');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
 const { setTimeout: delay } = require('node:timers/promises');
 
 function pickPort() {
@@ -266,12 +267,113 @@ async function main() {
     assert.equal(cloudCatalog.length, 3);
     assert.equal(cloudCatalog.find(p => p.id === kabab.id).price, 10.50);
 
-    // 4. Live POS Service syncs catalog from Cloud API, creates order, prints, checks out, and syncs sale back to PostgreSQL.
+    // 3b. Personnel & Roles CRUD, validation, secret hashing, and POS staff snapshot.
+    const allPermissions = await api(cloudUrl, '/api/permissions', { key: adminKey });
+    assert.ok(allPermissions.includes('pos.cancel_sent_item'));
+    assert.ok(allPermissions.includes('pos.approve_cancel'));
+    assert.ok(allPermissions.includes('bo.employees'));
+
+    await api(cloudUrl, '/api/roles', { method: 'POST', key: posKey, body: { name: 'X', permissions: [] }, code: 401 });
+    await api(cloudUrl, '/api/roles', { method: 'POST', key: adminKey, body: { name: 'Bad', permissions: ['invalid.key'] }, code: 400 });
+
+    const waiterRole = await api(cloudUrl, '/api/roles', {
+      method: 'POST', key: adminKey, code: 201,
+      body: { name: 'Ofisiant', permissions: ['pos.hall', 'pos.order'] }
+    });
+    const managerRole = await api(cloudUrl, '/api/roles', {
+      method: 'POST', key: adminKey, code: 201,
+      body: { name: 'Menecer', permissions: ['pos.hall', 'pos.order', 'pos.cancel_sent_item', 'pos.approve_cancel', 'bo.products', 'bo.employees', 'bo.users', 'bo.roles'] }
+    });
+    await api(cloudUrl, '/api/roles', { method: 'POST', key: adminKey, body: { name: 'ofisiant', permissions: [] }, code: 409 });
+
+    const empWaiter = await api(cloudUrl, '/api/employees', {
+      method: 'POST', key: adminKey, code: 201,
+      body: { name: 'Elvin Məmmədov', job: 'Ofisiant', department: 'Zal', phone: '+994501112233', active: true }
+    });
+    const empManager = await api(cloudUrl, '/api/employees', {
+      method: 'POST', key: adminKey, code: 201,
+      body: { name: 'Nigar Əliyeva', job: 'Menecer', department: 'İdarəetmə', phone: '+994502223344', active: true }
+    });
+    const empAccountant = await api(cloudUrl, '/api/employees', {
+      method: 'POST', key: adminKey, code: 201,
+      body: { name: 'Rəşad Kərimov', job: 'Mühasib', department: 'İdarəetmə', phone: '', active: true }
+    });
+    assert.ok(empWaiter.serial >= 1 && empManager.serial > empWaiter.serial);
+
+    await api(cloudUrl, '/api/users', {
+      method: 'POST', key: adminKey, code: 400,
+      body: { employeeId: empWaiter.id, roleId: waiterRole.id, accessMode: 'pos', pin: '12ab', active: true }
+    });
+    await api(cloudUrl, '/api/users', {
+      method: 'POST', key: adminKey, code: 400,
+      body: { employeeId: empAccountant.id, roleId: managerRole.id, accessMode: 'backoffice', login: 'bo_only', password: 'short', active: true }
+    });
+
+    const userWaiter = await api(cloudUrl, '/api/users', {
+      method: 'POST', key: adminKey, code: 201,
+      body: { employeeId: empWaiter.id, roleId: waiterRole.id, accessMode: 'pos', pin: '1234', active: true }
+    });
+    assert.equal(userWaiter.hasPin, true);
+    assert.equal(userWaiter.hasPassword, false);
+    assert.equal(userWaiter.login, '');
+    assert.doesNotMatch(JSON.stringify(userWaiter), /1234|pinHash|passwordHash/i);
+
+    await api(cloudUrl, '/api/users', {
+      method: 'POST', key: adminKey, code: 409,
+      body: { employeeId: empManager.id, roleId: managerRole.id, accessMode: 'both', login: 'manager1', password: 'ManagerPassword1!', pin: '1234', active: true }
+    });
+
+    const userManager = await api(cloudUrl, '/api/users', {
+      method: 'POST', key: adminKey, code: 201,
+      body: { employeeId: empManager.id, roleId: managerRole.id, accessMode: 'both', login: 'manager1', password: 'ManagerPassword1!', pin: '9876', active: true }
+    });
+    assert.equal(userManager.hasPin, true);
+    assert.equal(userManager.hasPassword, true);
+    assert.doesNotMatch(JSON.stringify(userManager), /9876|ManagerPassword1!|pinHash|passwordHash/i);
+
+    const userBackOfficeOnly = await api(cloudUrl, '/api/users', {
+      method: 'POST', key: adminKey, code: 201,
+      body: { employeeId: empAccountant.id, roleId: managerRole.id, accessMode: 'backoffice', login: 'accountant', password: 'AccountantPassword1!', active: true }
+    });
+    assert.equal(userBackOfficeOnly.hasPin, false);
+    assert.equal(userBackOfficeOnly.hasPassword, true);
+
+    // Keep existing secrets when omitted on update, and protect referenced rows on delete.
+    const updatedWaiter = await api(cloudUrl, `/api/users/${userWaiter.id}`, {
+      method: 'PUT', key: adminKey, code: 200,
+      body: { employeeId: empWaiter.id, roleId: waiterRole.id, accessMode: 'pos', active: true }
+    });
+    assert.equal(updatedWaiter.hasPin, true);
+    await api(cloudUrl, `/api/employees/${empWaiter.id}`, { method: 'DELETE', key: adminKey, code: 409 });
+    await api(cloudUrl, `/api/roles/${waiterRole.id}`, { method: 'DELETE', key: adminKey, code: 409 });
+
+    await api(cloudUrl, '/api/pos/staff', { key: adminKey, code: 401 });
+    const posStaffSnapshot = await api(cloudUrl, '/api/pos/staff', { key: posKey });
+    assert.equal(posStaffSnapshot.roles.length, 2);
+    assert.equal(posStaffSnapshot.users.length, 2, 'backoffice-only user must not sync to POS');
+    assert.ok(posStaffSnapshot.users.every(u => u.pinHash.startsWith('pbkdf2-sha256$')));
+    assert.doesNotMatch(JSON.stringify(posStaffSnapshot), /1234|9876|ManagerPassword1!|AccountantPassword1!|passwordHash/i);
+
+    // 4. Live POS Service syncs catalog + staff from Cloud API, creates order, prints, checks out, and syncs sale back to PostgreSQL.
     await startPos();
     const firstSync = await api(posUrl, '/api/sync', { method: 'POST', key: localKey });
-    assert.deepEqual(firstSync, { status: 'synced', products: 3, salesForwarded: 0, syncIssues: 0 });
+    assert.deepEqual(firstSync, { status: 'synced', products: 3, salesForwarded: 0, syncIssues: 0, staff: 2 });
     const posCatalog = await api(posUrl, '/api/catalog', { key: localKey });
     assert.equal(posCatalog.length, 3);
+    const posStaff = await api(posUrl, '/api/staff', { key: localKey });
+    assert.equal(posStaff.length, 2);
+    assert.equal(posStaff.some(u => u.employeeName === 'Nigar Əliyeva' && u.permissions.includes('pos.approve_cancel')), true);
+    assert.doesNotMatch(JSON.stringify(posStaff), /pinHash|pbkdf2|1234|9876/i);
+
+    // Verify SQLite stores only PBKDF2 hashes, never plaintext PINs.
+    const posDb = new DatabaseSync(path.join(testDirectory, 'pos.sqlite3'));
+    try {
+      const storedPins = posDb.prepare('SELECT pin_hash FROM pos_users').all();
+      assert.equal(storedPins.length, 2);
+      assert.ok(storedPins.every(row => row.pin_hash.startsWith('pbkdf2-sha256$') && !row.pin_hash.includes('1234') && !row.pin_hash.includes('9876')));
+    } finally {
+      posDb.close();
+    }
 
     await api(posUrl, '/api/orders/3/items', { method: 'POST', key: localKey, body: { productId: kabab.id, delta: 2 } });
     await api(posUrl, '/api/orders/3/items', { method: 'POST', key: localKey, body: { productId: ayran.id, delta: 1 } });
@@ -287,7 +389,7 @@ async function main() {
     assert.equal(sale.total, 23.00);
 
     const secondSync = await api(posUrl, '/api/sync', { method: 'POST', key: localKey });
-    assert.deepEqual(secondSync, { status: 'synced', products: 3, salesForwarded: 1, syncIssues: 0 });
+    assert.deepEqual(secondSync, { status: 'synced', products: 3, salesForwarded: 1, syncIssues: 0, staff: 2 });
 
     const cloudSales = await api(cloudUrl, '/api/sales', { key: adminKey });
     assert.equal(cloudSales.length, 1);
@@ -331,7 +433,7 @@ async function main() {
     await api(posUrl, '/api/orders/5/checkout', { method: 'POST', key: localKey, body: { paymentMethod: 'cash', operationId: healthyId } });
 
     const conflictSync = await api(posUrl, '/api/sync', { method: 'POST', key: localKey });
-    assert.deepEqual(conflictSync, { status: 'pending', products: 3, salesForwarded: 1, syncIssues: 1 });
+    assert.deepEqual(conflictSync, { status: 'pending', products: 3, salesForwarded: 1, syncIssues: 1, staff: 2 });
     const posSyncIssues = await api(posUrl, '/api/sales/sync-issues', { key: localKey });
     assert.equal(posSyncIssues.length, 1);
     assert.equal(posSyncIssues[0].id, conflictId);

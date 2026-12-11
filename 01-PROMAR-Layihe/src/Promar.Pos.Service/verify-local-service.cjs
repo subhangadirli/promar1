@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, pbkdf2Sync, randomBytes } = require('node:crypto');
 const { mkdtemp, readdir, unlink, rmdir } = require('node:fs/promises');
 const http = require('node:http');
 const net = require('node:net');
@@ -18,6 +18,26 @@ const products = [
   { id: randomUUID(), name: 'D', category: 'Yemək', price: 4.45, sendToKitchen: true, active: true },
   { id: randomUUID(), name: 'Su', category: 'İçki', price: 0, sendToKitchen: false, active: true }
 ];
+
+function hashSecret(secret, iterations = 50_000) {
+  const salt = randomBytes(16);
+  const hash = pbkdf2Sync(secret, salt, iterations, 32, 'sha256');
+  return `pbkdf2-sha256$${iterations}$${salt.toString('base64')}$${hash.toString('base64')}`;
+}
+
+const waiterRoleId = randomUUID();
+const staffSnapshot = {
+  roles: [{ id: waiterRoleId, name: 'Ofisiant', permissions: ['pos.hall', 'pos.order'] }],
+  users: [{
+    userId: randomUUID(),
+    employeeId: randomUUID(),
+    employeeName: 'Leyla Həsənova',
+    roleId: waiterRoleId,
+    roleName: 'Ofisiant',
+    pinHash: hashSecret('1234'),
+    active: true
+  }]
+};
 
 function listen(server) {
   return new Promise((resolve, reject) => {
@@ -79,6 +99,10 @@ async function main() {
     }
     if (request.method === 'GET' && request.url === '/api/catalog') {
       response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(products));
+      return;
+    }
+    if (request.method === 'GET' && request.url === '/api/pos/staff') {
+      response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(staffSnapshot));
       return;
     }
     if (request.method === 'POST' && request.url === '/api/sales') {
@@ -149,8 +173,14 @@ async function main() {
     await start();
     assert.equal((await fetch(`${serviceUrl}/api/catalog`)).status, 401);
     assert.equal((await fetch(`${serviceUrl}/api/catalog`, { headers: { 'X-Promar-Key': 'short' } })).status, 401);
-    assert.equal((await post('/api/sync')).products, 5);
+    const initialSync = await post('/api/sync');
+    assert.equal(initialSync.products, 5);
+    assert.equal(initialSync.staff, 1);
     assert.equal((await api('/api/catalog')).length, 5);
+    const localStaff = await api('/api/staff');
+    assert.equal(localStaff.length, 1);
+    assert.equal(localStaff[0].employeeName, 'Leyla Həsənova');
+    assert.equal('pinHash' in localStaff[0], false);
 
     // Zero-priced open order must report lineCount > 0 so tables with complimentary items stay open.
     await post('/api/orders/4/items', { productId: products[4].id, delta: 1 });

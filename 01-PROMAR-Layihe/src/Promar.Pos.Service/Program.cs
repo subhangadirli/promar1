@@ -64,6 +64,7 @@ app.Use(async (context, next) =>
 var api = app.MapGroup("/api");
 api.MapGet("/health", () => new { status = "ready", database = "sqlite" });
 api.MapGet("/catalog", (PosStore store) => store.ReadCatalog());
+api.MapGet("/staff", (PosStore store) => store.ReadStaff());
 api.MapGet("/tables", (PosStore store) => store.ReadTables());
 api.MapGet("/orders/{tableId:int}", (int tableId, PosStore store) => store.ReadOrder(tableId));
 api.MapPost("/orders/{tableId:int}/items", (int tableId, ChangeItemRequest request, PosStore store) => store.ChangeItem(tableId, request));

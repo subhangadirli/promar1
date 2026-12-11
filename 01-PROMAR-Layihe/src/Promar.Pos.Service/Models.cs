@@ -33,7 +33,7 @@ public sealed record PrintResultDto(Guid? JobId, IReadOnlyList<PrintItemDto> Ite
 public sealed record PrintJobDto(Guid Id, string Kind, int TableId, DateTimeOffset CreatedAt, string Status, int Attempts);
 public sealed record ReprintRequest(bool Confirmed);
 public sealed record SaleSyncIssueDto(Guid Id, int TableId, DateTimeOffset ClosedAt, decimal Total, string PaymentMethod, int ErrorCode, string ErrorMessage, DateTimeOffset FailedAt);
-public sealed record SyncResultDto(string Status, int Products, int SalesForwarded, int SyncIssues = 0);
+public sealed record SyncResultDto(string Status, int Products, int SalesForwarded, int SyncIssues = 0, int Staff = 0);
 
 internal sealed record PrintWork(Guid Id, string Kind, byte[] Payload, int Attempts);
 

@@ -13,11 +13,11 @@ internal sealed class SyncCoordinator(PosStore store, PosOptions options, IHttpC
     public async Task<SyncResultDto> RefreshAsync(CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(options.CloudUrl))
-            return new SyncResultDto("notConfigured", store.ReadCatalog().Count, 0, store.CountSyncIssues());
+            return new SyncResultDto("notConfigured", store.ReadCatalog().Count, 0, store.CountSyncIssues(), store.CountStaff());
         if (!Uri.TryCreate(options.CloudUrl.TrimEnd('/') + "/", UriKind.Absolute, out var origin) ||
             (origin.Scheme != Uri.UriSchemeHttps && !(origin.Scheme == Uri.UriSchemeHttp && origin.IsLoopback)) ||
             !string.IsNullOrEmpty(origin.UserInfo) || !string.IsNullOrEmpty(origin.Query) || !string.IsNullOrEmpty(origin.Fragment))
-            return new SyncResultDto("invalidCloudUrl", store.ReadCatalog().Count, 0, store.CountSyncIssues());
+            return new SyncResultDto("invalidCloudUrl", store.ReadCatalog().Count, 0, store.CountSyncIssues(), store.CountStaff());
 
         await _gate.WaitAsync(cancellationToken);
         try
@@ -40,6 +40,30 @@ internal sealed class SyncCoordinator(PosStore store, PosOptions options, IHttpC
             catch (Exception error) when (IsSyncError(error, cancellationToken))
             {
                 logger.LogWarning("POS kataloqu yenilənmədi ({ErrorType}).", error.GetType().Name);
+            }
+
+            var staff = store.CountStaff();
+            var staffReady = false;
+            try
+            {
+                using var staffResponse = await client.GetAsync("api/pos/staff", cancellationToken);
+                if (staffResponse.StatusCode == HttpStatusCode.NotFound)
+                {
+                    staffReady = true;
+                }
+                else
+                {
+                    staffResponse.EnsureSuccessStatusCode();
+                    var snapshot = await staffResponse.Content.ReadFromJsonAsync<PosStaffSnapshotDto>(cancellationToken: cancellationToken)
+                        ?? throw new JsonException("Empty staff response.");
+                    store.ReplaceStaff(snapshot);
+                    staff = snapshot.Users.Length;
+                    staffReady = true;
+                }
+            }
+            catch (Exception error) when (IsSyncError(error, cancellationToken))
+            {
+                logger.LogWarning("POS personal məlumatı yenilənmədi ({ErrorType}).", error.GetType().Name);
             }
 
             var salesForwarded = 0;
@@ -76,8 +100,8 @@ internal sealed class SyncCoordinator(PosStore store, PosOptions options, IHttpC
             }
 
             var syncIssues = store.CountSyncIssues();
-            var status = catalogReady && salesReady && syncIssues == 0 ? "synced" : "pending";
-            return new SyncResultDto(status, products, salesForwarded, syncIssues);
+            var status = catalogReady && staffReady && salesReady && syncIssues == 0 ? "synced" : "pending";
+            return new SyncResultDto(status, products, salesForwarded, syncIssues, staff);
         }
         finally
         {
