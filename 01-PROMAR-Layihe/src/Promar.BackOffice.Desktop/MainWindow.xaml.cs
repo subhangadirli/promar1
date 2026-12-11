@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using Microsoft.Web.WebView2.Core;
 
@@ -17,7 +18,7 @@ public partial class MainWindow : Window
     private async Task OpenAsync()
     {
         if (initializing) return;
-        var address = Environment.GetEnvironmentVariable("PROMAR_BACKOFFICE_URL") ?? "http://127.0.0.1:5173/";
+        var address = ResolveBackOfficeUrl() ?? "http://127.0.0.1:5173/";
         if (!Uri.TryCreate(address, UriKind.Absolute, out var configured) || !string.IsNullOrEmpty(configured.UserInfo) ||
             (configured.Scheme != Uri.UriSchemeHttps && !(configured.Scheme == Uri.UriSchemeHttp && configured.IsLoopback)))
         {
@@ -86,4 +87,36 @@ public partial class MainWindow : Window
         StatusPanel.Visibility = Visibility.Visible;
         RetryButton.Visibility = retry ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    private static string? ResolveBackOfficeUrl()
+    {
+        var fromEnv = Environment.GetEnvironmentVariable("PROMAR_BACKOFFICE_URL");
+        if (!string.IsNullOrWhiteSpace(fromEnv))
+            return fromEnv.Trim();
+
+        string[] candidates =
+        [
+            Path.Combine(AppContext.BaseDirectory, "client-config.json"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PROMAR", "POS", "client-config.json")
+        ];
+        foreach (var path in candidates)
+        {
+            if (!File.Exists(path))
+                continue;
+            try
+            {
+                var config = JsonSerializer.Deserialize<ClientConfigFile>(File.ReadAllText(path),
+                    new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                if (!string.IsNullOrWhiteSpace(config?.BackOfficeUrl))
+                    return config.BackOfficeUrl.Trim();
+            }
+            catch
+            {
+                // Ignore malformed optional config file and fall back to default.
+            }
+        }
+        return null;
+    }
+
+    private sealed record ClientConfigFile(string? PosUrl, string? LocalKey, string? BackOfficeUrl);
 }

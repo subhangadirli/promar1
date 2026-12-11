@@ -1,10 +1,43 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Extensions.Configuration.EnvironmentVariables;
+using Microsoft.Extensions.Configuration.Json;
+using Microsoft.Extensions.FileProviders;
 using Promar.Contracts;
 using Promar.Pos.Service;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var externalConfigPath = Environment.GetEnvironmentVariable("PROMAR_POS_CONFIG");
+if (string.IsNullOrWhiteSpace(externalConfigPath) && OperatingSystem.IsWindows())
+{
+    externalConfigPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+        "PROMAR", "POS", "pos-service.json");
+}
+
+if (!string.IsNullOrWhiteSpace(externalConfigPath) && File.Exists(externalConfigPath))
+{
+    var fullConfigPath = Path.GetFullPath(externalConfigPath);
+    var externalSource = new JsonConfigurationSource
+    {
+        FileProvider = new PhysicalFileProvider(Path.GetDirectoryName(fullConfigPath)!),
+        Path = Path.GetFileName(fullConfigPath),
+        Optional = true,
+        ReloadOnChange = false
+    };
+    var envIndex = builder.Configuration.Sources
+        .Select((source, index) => (source, index))
+        .Where(item => item.source is EnvironmentVariablesConfigurationSource)
+        .Select(item => (int?)item.index)
+        .FirstOrDefault();
+    if (envIndex is int insertAt)
+        builder.Configuration.Sources.Insert(insertAt, externalSource);
+    else
+        builder.Configuration.Sources.Add(externalSource);
+}
+
 var options = builder.Configuration.GetSection("Pos").Get<PosOptions>() ?? new PosOptions();
 if (options.Port is < 1 or > 65535)
     throw new InvalidOperationException("Pos:Port 1–65535 aralığında olmalıdır.");
@@ -145,6 +178,7 @@ api.MapPost("/print-jobs/{id:guid}/reprint", (Guid id, ReprintRequest request, P
 api.MapPost("/print-jobs/{id:guid}/resolve", (Guid id, PosStore store) => store.ResolvePrint(id));
 api.MapGet("/sales/sync-issues", (PosStore store) => store.ReadSyncIssues());
 api.MapPost("/sales/{id:guid}/retry-sync", (Guid id, PosStore store) => store.RetrySyncIssue(id));
+api.MapPost("/backup", (PosStore store) => store.CreateBackup());
 api.MapPost("/sync", (SyncCoordinator coordinator, CancellationToken cancellationToken) => coordinator.RefreshAsync(cancellationToken));
 
 app.Run();

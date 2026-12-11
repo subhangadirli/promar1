@@ -12,6 +12,7 @@ internal sealed class PosStore(PosOptions options) : IDisposable
     private static readonly TimeSpan PosSessionLifetime = TimeSpan.FromHours(8);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly string _path = options.ResolveDatabasePath();
+    private readonly Lock _backupLock = new();
     private FileStream? _instanceLock;
 
     public void Initialize()
@@ -129,6 +130,81 @@ internal sealed class PosStore(PosOptions options) : IDisposable
     }
 
     public void Dispose() => _instanceLock?.Dispose();
+
+    public BackupResultDto CreateBackup()
+    {
+        lock (_backupLock)
+        {
+            var backupDir = options.ResolveBackupDirectory();
+            Directory.CreateDirectory(backupDir);
+
+            var now = DateTimeOffset.UtcNow;
+            var fileName = $"pos-backup-{now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}Z.sqlite3";
+            var finalPath = Path.Combine(backupDir, fileName);
+            var tempPath = Path.Combine(backupDir, $".{fileName}.tmp");
+
+            try
+            {
+                using (var source = Open())
+                using (var destination = new SqliteConnection(new SqliteConnectionStringBuilder
+                {
+                    DataSource = tempPath,
+                    Mode = SqliteOpenMode.ReadWriteCreate,
+                    Pooling = false,
+                    DefaultTimeout = 10
+                }.ToString()))
+                {
+                    destination.Open();
+                    source.BackupDatabase(destination);
+                    using var integrity = Command(destination, null, "PRAGMA integrity_check;");
+                    var status = integrity.ExecuteScalar() as string;
+                    if (!string.Equals(status, "ok", StringComparison.OrdinalIgnoreCase))
+                        throw new PosException(500, $"SQLite backup bütövlük yoxlaması uğursuz oldu: {status ?? "naməlum"}");
+                }
+
+                string sha256;
+                long sizeBytes;
+                using (var stream = File.OpenRead(tempPath))
+                {
+                    sizeBytes = stream.Length;
+                    sha256 = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+                }
+
+                File.Move(tempPath, finalPath, overwrite: true);
+                File.WriteAllText(finalPath + ".sha256", $"{sha256}  {fileName}\n", Encoding.UTF8);
+
+                var pruned = 0;
+                if (options.BackupRetentionDays > 0)
+                {
+                    var cutoff = now - TimeSpan.FromDays(options.BackupRetentionDays);
+                    foreach (var file in Directory.EnumerateFiles(backupDir, "pos-backup-*.sqlite3"))
+                    {
+                        if (string.Equals(file, finalPath, StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        var info = new FileInfo(file);
+                        if (info.LastWriteTimeUtc < cutoff.UtcDateTime)
+                        {
+                            info.Delete();
+                            var checksumFile = file + ".sha256";
+                            if (File.Exists(checksumFile))
+                                File.Delete(checksumFile);
+                            pruned++;
+                        }
+                    }
+                }
+
+                return new BackupResultDto(fileName, finalPath, sizeBytes, sha256, now, pruned);
+            }
+            catch
+            {
+                if (File.Exists(tempPath))
+                {
+                    try { File.Delete(tempPath); } catch { /* ignore cleanup failure */ }
+                }
+                throw;
+            }
+        }
+    }
 
     public IReadOnlyList<ProductDto> ReadCatalog()
     {

@@ -14,16 +14,47 @@ internal sealed class PosApi
         Timeout = TimeSpan.FromSeconds(12)
     };
     private readonly Uri? _address;
-    private string? _accessKey = Environment.GetEnvironmentVariable("PROMAR_POS_KEY");
+    private string? _accessKey;
     private string? _sessionToken;
 
     public PosApi()
     {
-        var address = Environment.GetEnvironmentVariable("PROMAR_POS_URL") ?? "http://127.0.0.1:5179";
+        var config = LoadClientConfig();
+        _accessKey = FirstNonBlank(Environment.GetEnvironmentVariable("PROMAR_POS_KEY"), config?.LocalKey);
+        var address = FirstNonBlank(Environment.GetEnvironmentVariable("PROMAR_POS_URL"), config?.PosUrl) ?? "http://127.0.0.1:5179";
         if (Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.IsLoopback &&
             (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
             _address = uri;
     }
+
+    private static string? FirstNonBlank(string? first, string? second) =>
+        !string.IsNullOrWhiteSpace(first) ? first.Trim() : (!string.IsNullOrWhiteSpace(second) ? second.Trim() : null);
+
+    private static ClientConfigFile? LoadClientConfig()
+    {
+        string[] candidates =
+        [
+            Path.Combine(AppContext.BaseDirectory, "client-config.json"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PROMAR", "POS", "client-config.json")
+        ];
+        foreach (var path in candidates)
+        {
+            if (!File.Exists(path))
+                continue;
+            try
+            {
+                return JsonSerializer.Deserialize<ClientConfigFile>(File.ReadAllText(path),
+                    new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            }
+            catch
+            {
+                // Ignore malformed optional config file and fall back to defaults.
+            }
+        }
+        return null;
+    }
+
+    private sealed record ClientConfigFile(string? PosUrl, string? LocalKey, string? BackOfficeUrl);
 
     public void SetAccessKey(string value) => _accessKey = value;
     public void SetSessionToken(string? token) => _sessionToken = string.IsNullOrWhiteSpace(token) ? null : token.Trim();

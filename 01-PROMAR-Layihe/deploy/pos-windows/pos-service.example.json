@@ -1,0 +1,21 @@
+{
+  "Pos": {
+    "Port": 5179,
+    "TableCount": 20,
+    "DatabasePath": "C:\\ProgramData\\PROMAR\\POS\\pos.sqlite3",
+    "BackupDirectory": "C:\\ProgramData\\PROMAR\\POS\\backups",
+    "BackupRetentionDays": 14,
+    "LocalKey": "REPLACE_WITH_48_CHAR_RANDOM_LOCAL_KEY",
+    "CloudUrl": "https://pos.example.az/",
+    "CloudKey": "REPLACE_WITH_CLOUD_POS_KEY_FROM_SERVER",
+    "SyncEverySeconds": 30,
+    "KitchenPrinter": {
+      "IpAddress": "",
+      "Port": 9100
+    },
+    "BillPrinter": {
+      "IpAddress": "",
+      "Port": 9100
+    }
+  }
+}

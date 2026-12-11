@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
-const { randomUUID, pbkdf2Sync, randomBytes } = require('node:crypto');
-const { mkdtemp, readdir, unlink, rmdir } = require('node:fs/promises');
+const { createHash, randomUUID, pbkdf2Sync, randomBytes } = require('node:crypto');
+const { mkdtemp, readFile, rm, writeFile } = require('node:fs/promises');
 const http = require('node:http');
 const net = require('node:net');
 const os = require('node:os');
@@ -156,12 +156,23 @@ async function main() {
     const dll = process.argv[3] || path.join(__dirname, 'bin', 'Debug', 'net10.0', 'Promar.Pos.Service.dll');
     const dotnet = process.argv[2] || 'dotnet';
 
+    const externalConfigFile = path.join(testDirectory, 'pos-service.json');
+    const customBackupDir = path.join(testDirectory, 'backups-custom');
+    await writeFile(externalConfigFile, JSON.stringify({
+      Pos: {
+        Port: 1, // Must be overridden by Pos__Port environment variable
+        BackupDirectory: customBackupDir,
+        BackupRetentionDays: 14
+      }
+    }));
+
     async function start({ configurePrinters = true } = {}) {
       child = spawn(dotnet, [dll], {
         cwd: __dirname,
         windowsHide: true,
         env: {
           ...process.env,
+          PROMAR_POS_CONFIG: externalConfigFile,
           Pos__Port: String(servicePort),
           Pos__DatabasePath: path.join(testDirectory, 'pos.sqlite3'),
           Pos__LocalKey: localKey,
@@ -399,6 +410,25 @@ async function main() {
     assert.equal(cancelSync.cancellationsForwarded, 2);
     assert.equal(cancellations.size, 2);
 
+    // P3-3: Online WAL-safe SQLite backup (configured via PROMAR_POS_CONFIG) + integrity & SHA-256 verification.
+    const backup = await api('/api/backup', { method: 'POST' });
+    assert.ok(backup.fileName.startsWith('pos-backup-') && backup.fileName.endsWith('.sqlite3'));
+    assert.equal(path.dirname(backup.fullPath), customBackupDir);
+    assert.ok(backup.sizeBytes > 0);
+    const backupBytes = await readFile(backup.fullPath);
+    const actualSha = createHash('sha256').update(backupBytes).digest('hex');
+    assert.equal(backup.sha256, actualSha);
+    const sidecarText = await readFile(`${backup.fullPath}.sha256`, 'utf8');
+    assert.equal(sidecarText.trim(), `${actualSha}  ${backup.fileName}`);
+    const backupDb = new DatabaseSync(backup.fullPath, { readOnly: true });
+    try {
+      assert.equal(backupDb.prepare('PRAGMA integrity_check;').get().integrity_check, 'ok');
+      assert.ok(backupDb.prepare('SELECT COUNT(*) AS c FROM sales;').get().c >= 3);
+      assert.equal(backupDb.prepare('SELECT COUNT(*) AS c FROM cancellations;').get().c, 2);
+    } finally {
+      backupDb.close();
+    }
+
     // PIN rate limiter must block after 6 consecutive wrong attempts (429).
     for (let i = 0; i < 6; i++) {
       await api('/api/auth/pin', { method: 'POST', body: { pin: '9999' }, code: 401 });
@@ -406,16 +436,14 @@ async function main() {
     const pinBlocked = await api('/api/auth/pin', { method: 'POST', body: { pin: '1234' }, code: 429, raw: true });
     assert.ok(Number(pinBlocked.response.headers.get('retry-after')) >= 1);
 
-    console.log('PASS: SQLite restart, offline checkout, idempotent sync, poison-pill quarantine/retry, A/B/C → A +1 and D, separate ESC/POS streams, interrupted print remains uncertain.');
+    console.log('PASS: SQLite restart, offline checkout, idempotent sync, poison-pill quarantine/retry, online SQLite backup, A/B/C → A +1 and D, separate ESC/POS streams, interrupted print remains uncertain.');
   } catch (error) {
     console.error(processOutput);
     throw error;
   } finally {
     await finishProcess(child);
     await Promise.all([close(kitchen), close(bill), close(cloud)]);
-    for (const file of await readdir(testDirectory))
-      await unlink(path.join(testDirectory, file));
-    await rmdir(testDirectory);
+    await rm(testDirectory, { recursive: true, force: true });
   }
 }
 

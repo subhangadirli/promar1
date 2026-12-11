@@ -1,0 +1,5 @@
+{
+  "posUrl": "http://127.0.0.1:5179",
+  "localKey": "REPLACE_WITH_48_CHAR_RANDOM_LOCAL_KEY",
+  "backOfficeUrl": "https://pos.example.az/"
+}
