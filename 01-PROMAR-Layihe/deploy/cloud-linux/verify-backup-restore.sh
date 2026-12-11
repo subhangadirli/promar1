@@ -94,7 +94,7 @@ start_published_api() {
     Cloud__BootstrapAdminLogin="admin" \
     Cloud__BootstrapAdminPassword="${ADMIN_PASS}" \
     Cloud__BootstrapAdminName="Pilot Admin" \
-    dotnet "${PUBLISH_DIR}/Promar.Cloud.Api.dll" >"${log_file}" 2>&1
+    exec dotnet "${PUBLISH_DIR}/Promar.Cloud.Api.dll" >"${log_file}" 2>&1
   ) &
   API_PID=$!
   wait_for_http "http://127.0.0.1:${api_port}/api/health/ready"
