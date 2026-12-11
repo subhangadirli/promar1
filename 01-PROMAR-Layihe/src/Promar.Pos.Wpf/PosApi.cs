@@ -48,6 +48,14 @@ internal sealed class PosApi
     public Task<object> ResolvePrintAsync(Guid id) => SendAsync<object>(HttpMethod.Post, $"/api/print-jobs/{id}/resolve");
     public Task<SaleDto> CheckoutAsync(int id, string paymentMethod, Guid operationId) =>
         SendAsync<SaleDto>(HttpMethod.Post, $"/api/orders/{id}/checkout", new { paymentMethod, operationId });
+    public Task<CancelResult> CancelItemAsync(int tableId, Guid productId, int quantity, string reason, string? managerPin, Guid operationId) =>
+        SendAsync<CancelResult>(HttpMethod.Post, $"/api/orders/{tableId}/items/{productId}/cancel",
+            new CancelItemRequest(quantity, reason, managerPin, operationId));
+    public Task<CancelResult> CancelOrderAsync(int tableId, string reason, string? managerPin, Guid operationId) =>
+        SendAsync<CancelResult>(HttpMethod.Post, $"/api/orders/{tableId}/cancel-order",
+            new CancelOrderRequest(reason, managerPin, operationId));
+    public Task<CancellationAuditDto[]> CancellationsAsync() =>
+        SendAsync<CancellationAuditDto[]>(HttpMethod.Get, "/api/cancellations");
     public Task<SyncResult> SyncAsync() => SendAsync<SyncResult>(HttpMethod.Post, "/api/sync");
 
     private HttpRequestMessage CreateRequest(HttpMethod method, string path, object? body)
@@ -157,6 +165,20 @@ internal sealed record OrderLine(Guid ProductId, string Name, int Quantity, int 
 }
 
 internal sealed record PrintJob(Guid? JobId, string Status);
+internal sealed record CancelResult(Order Order, CancellationAuditDto Audit, PrintJob? KitchenPrint);
+internal sealed record CancellationListItem(CancellationAuditDto Audit)
+{
+    public string KindText => Audit.Kind == "order" ? "Sifariş ləğvi" : "Məhsul ləğvi";
+    public string HeaderText => $"{Audit.CancelledAt.ToLocalTime():HH:mm} · {Audit.TableName} · {KindText}";
+    public string ItemsSummary => Audit.Items.Length == 0
+        ? ""
+        : string.Join(", ", Audit.Items.Select(item => $"{item.Name} ×{item.Quantity}"));
+    public string ApprovalText => string.IsNullOrWhiteSpace(Audit.ApproverName)
+        ? "Öz səlahiyyəti"
+        : $"Təsdiq: {Audit.ApproverName}";
+    public string MetaText => $"{Audit.ActorName} · {ApprovalText} · Səbəb: {Audit.Reason}";
+    public string AmountText => PosAmount.Format(Audit.TotalAmount);
+}
 internal sealed record PrintQueueItem(Guid Id, string Kind, int TableId, DateTimeOffset CreatedAt, string Status, int Attempts)
 {
     public string KindText => Kind == "kitchen" ? "Mətbəx" : "Hesab";

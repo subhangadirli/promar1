@@ -215,30 +215,63 @@
                             Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4">
                         <DockPanel>
                             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                                <Button DockPanel.Dock="Right" Content="Yenilə" Click="RefreshPrintJobs" />
-                                <TextBlock Text="Çap növbəsi" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <Button DockPanel.Dock="Right" Content="Yenilə" MinHeight="48" Click="RefreshMenuTab" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="MenuPrintTabButton" Content="Çap növbəsi" MinHeight="48" Padding="16,4" Margin="0,0,8,0"
+                                            Background="{StaticResource Selection}" BorderBrush="{StaticResource Blue}"
+                                            Foreground="{StaticResource Blue}" Click="ShowPrintQueueTab" />
+                                    <Button x:Name="MenuCancelTabButton" Content="Ləğv tarixçəsi" MinHeight="48" Padding="16,4"
+                                            Click="ShowCancelHistoryTab" />
+                                </StackPanel>
                             </DockPanel>
-                            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0">
-                                <Button x:Name="PrintRetryButton" Content="Yenidən göndər" Margin="0,0,8,0" IsEnabled="False" Click="RetrySelectedPrint" />
-                                <Button x:Name="PrintReprintButton" Content="Təsdiqlə təkrar çap" Margin="0,0,8,0" IsEnabled="False" Click="ReprintSelectedPrint" />
-                                <Button x:Name="PrintResolveButton" Content="Bağla (həll edildi)" IsEnabled="False" Click="ResolveSelectedPrint" />
-                            </StackPanel>
-                            <ListBox x:Name="PrintJobsList" SelectionChanged="PrintJobSelectionChanged"
-                                     BorderBrush="{StaticResource Line}" BorderThickness="1"
-                                     ScrollViewer.PanningMode="VerticalOnly" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                     AutomationProperties.Name="Çap növbəsi">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <DockPanel LastChildFill="True">
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" />
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding HeaderText}" FontWeight="SemiBold" />
-                                                <TextBlock Text="{Binding MetaText}" FontSize="12" Foreground="{StaticResource Muted}" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
+                            <Grid>
+                                <DockPanel x:Name="PrintQueuePanel">
+                                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0">
+                                        <Button x:Name="PrintRetryButton" Content="Yenidən göndər" Margin="0,0,8,0" IsEnabled="False" Click="RetrySelectedPrint" />
+                                        <Button x:Name="PrintReprintButton" Content="Təsdiqlə təkrar çap" Margin="0,0,8,0" IsEnabled="False" Click="ReprintSelectedPrint" />
+                                        <Button x:Name="PrintResolveButton" Content="Bağla (həll edildi)" IsEnabled="False" Click="ResolveSelectedPrint" />
+                                    </StackPanel>
+                                    <ListBox x:Name="PrintJobsList" SelectionChanged="PrintJobSelectionChanged"
+                                             BorderBrush="{StaticResource Line}" BorderThickness="1"
+                                             ScrollViewer.PanningMode="VerticalOnly" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             AutomationProperties.Name="Çap növbəsi">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel LastChildFill="True">
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding HeaderText}" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding MetaText}" FontSize="12" Foreground="{StaticResource Muted}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </DockPanel>
+                                <Grid x:Name="CancelHistoryPanel" Visibility="Collapsed">
+                                    <ListBox x:Name="CancelHistoryList"
+                                             BorderBrush="{StaticResource Line}" BorderThickness="1"
+                                             ScrollViewer.PanningMode="VerticalOnly" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             AutomationProperties.Name="Ləğv tarixçəsi">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel LastChildFill="True" Margin="0,2">
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding AmountText}" Foreground="{StaticResource Danger}"
+                                                               FontWeight="Bold" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding HeaderText}" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding ItemsSummary}" FontSize="12.5" Foreground="{StaticResource Ink}" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding MetaText}" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <TextBlock x:Name="CancelHistoryEmpty" Text="Ləğv qeydi yoxdur."
+                                               Foreground="{StaticResource Muted}" FontSize="14"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                                </Grid>
+                            </Grid>
                         </DockPanel>
                     </Border>
                 </Grid>
@@ -389,6 +422,103 @@
                             <Button x:Name="CheckoutCancel" Content="İmtina" MinHeight="60" Margin="0,0,4,0" Click="CloseCheckout" />
                             <Button x:Name="CheckoutConfirm" Grid.Column="1" Content="Ödənişi təsdiqlə" MinHeight="60" Margin="4,0,0,0"
                                     Style="{StaticResource Primary}" Click="ConfirmCheckout" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Border>
+
+            <Border x:Name="CancelOverlay" Visibility="Collapsed" Background="#880E263A" KeyboardNavigation.TabNavigation="Cycle">
+                <Border x:Name="CancelDialogCard" MaxWidth="760" Padding="16" Margin="16"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="✕" MinWidth="48" MinHeight="48" Padding="0"
+                                    Click="CloseCancel" AutomationProperties.Name="Ləğv pəncərəsini bağla" />
+                            <TextBlock x:Name="CancelTitle" Text="Məhsulun ləğvi" FontWeight="SemiBold" FontSize="20"
+                                       Foreground="{StaticResource Danger}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Border Background="{StaticResource Header}" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                                Padding="12,8" CornerRadius="4" Margin="0,0,0,12">
+                            <TextBlock x:Name="CancelSummaryText" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </Border>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="380" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <StackPanel x:Name="CancelQuantitySection" Margin="0,0,0,12">
+                                    <TextBlock Text="Ləğv ediləcək say" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,0,6" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button x:Name="CancelQtyMinus" Content="−" MinWidth="56" MinHeight="48" FontSize="22"
+                                                Click="DecreaseCancelQuantity" AutomationProperties.Name="Sayını azalt" />
+                                        <Border MinWidth="92" MinHeight="48" Margin="8,0" Padding="12,0"
+                                                Background="{StaticResource Canvas}" BorderBrush="{StaticResource Line}"
+                                                BorderThickness="1" CornerRadius="4">
+                                            <TextBlock x:Name="CancelQtyText" Text="1 / 1" FontSize="18" FontWeight="Bold"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <Button x:Name="CancelQtyPlus" Content="+" MinWidth="56" MinHeight="48" FontSize="22"
+                                                Click="IncreaseCancelQuantity" AutomationProperties.Name="Sayını artır" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <TextBlock Text="Ləğv səbəbi" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,0,6" />
+                                <UniformGrid x:Name="CancelQuickReasons" Columns="2" Margin="0,0,0,4">
+                                    <Button Content="Müştəri imtina etdi" MinHeight="48" Margin="0,0,6,6" Click="ChooseCancelReason" />
+                                    <Button Content="Səhv vurulub" MinHeight="48" Margin="6,0,0,6" Click="ChooseCancelReason" />
+                                    <Button Content="Mətbəxdə bitib" MinHeight="48" Margin="0,0,6,6" Click="ChooseCancelReason" />
+                                    <Button Content="Gecikmə" MinHeight="48" Margin="6,0,0,6" Click="ChooseCancelReason" />
+                                </UniformGrid>
+                                <TextBox x:Name="CancelReasonBox" MinHeight="48" MaxLength="200" Padding="10,8"
+                                         VerticalContentAlignment="Center" FontSize="14"
+                                         BorderBrush="{StaticResource Line}" BorderThickness="1"
+                                         TextChanged="CancelReasonChanged"
+                                         AutomationProperties.Name="Xüsusi ləğv səbəbi" />
+                            </StackPanel>
+                            <Border x:Name="ManagerPinSection" Grid.Column="1" Visibility="Collapsed"
+                                    Width="292" Margin="16,0,0,0" Padding="12"
+                                    Background="#F2F2F2" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6">
+                                <StackPanel>
+                                    <TextBlock Text="Menecer PIN təsdiqi" FontWeight="SemiBold" Foreground="{StaticResource Blue}" />
+                                    <TextBlock Text="Ləğvi təsdiqləmək üçün səlahiyyətli menecer PIN kodunu daxil edin"
+                                               FontSize="11.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,8" />
+                                    <Border x:Name="ManagerPinReadoutBorder" MinHeight="50" Margin="3,0,3,6" Padding="10,4"
+                                            Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}"
+                                            BorderThickness="1" CornerRadius="4">
+                                        <TextBlock x:Name="ManagerPinDotsText" Text="○  ○  ○  ○" FontSize="22" FontWeight="Bold"
+                                                   Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   AutomationProperties.Name="Menecer PIN göstəricisi" />
+                                    </Border>
+                                    <UniformGrid Columns="3" Rows="4">
+                                        <Button Content="1" Tag="1" Click="ManagerPinDigitClick" MinHeight="48" Margin="3" FontSize="18" AutomationProperties.Name="1" />
+                                        <Button Content="2" Tag="2" Click="ManagerPinDigitClick" MinHeight="48" Margin="3" FontSize="18" AutomationProperties.Name="2" />
+                                        <Button Content="3" Tag="3" Click="ManagerPinDigitClick" MinHeight="48" Margin="3" FontSize="18" AutomationProperties.Name="3" />
+                                        <Button Content="4" Tag="4" Click="ManagerPinDigitClick" MinHeight="48" Margin="3" FontSize="18" AutomationProperties.Name="4" />
+                                        <Button Content="5" Tag="5" Click="ManagerPinDigitClick" MinHeight="48" Margin="3" FontSize="18" AutomationProperties.Name="5" />
+                                        <Button Content="6" Tag="6" Click="ManagerPinDigitClick" MinHeight="48" Margin="3" FontSize="18" AutomationProperties.Name="6" />
+                                        <Button Content="7" Tag="7" Click="ManagerPinDigitClick" MinHeight="48" Margin="3" FontSize="18" AutomationProperties.Name="7" />
+                                        <Button Content="8" Tag="8" Click="ManagerPinDigitClick" MinHeight="48" Margin="3" FontSize="18" AutomationProperties.Name="8" />
+                                        <Button Content="9" Tag="9" Click="ManagerPinDigitClick" MinHeight="48" Margin="3" FontSize="18" AutomationProperties.Name="9" />
+                                        <Button Content="Təmizlə" Click="ClearManagerPin" MinHeight="48" Margin="3" FontSize="12"
+                                                Background="{StaticResource Header}" Foreground="{StaticResource Muted}"
+                                                AutomationProperties.Name="Menecer PIN kodunu təmizlə" />
+                                        <Button Content="0" Tag="0" Click="ManagerPinDigitClick" MinHeight="48" Margin="3" FontSize="18" AutomationProperties.Name="0" />
+                                        <Button Content="⌫" Click="BackspaceManagerPin" MinHeight="48" Margin="3" FontSize="18"
+                                                Background="{StaticResource Header}" Foreground="{StaticResource Ink}"
+                                                AutomationProperties.Name="Menecer PIN son rəqəmini sil" />
+                                    </UniformGrid>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                        <TextBlock x:Name="CancelErrorText" Foreground="{StaticResource Danger}" FontWeight="SemiBold"
+                                   TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" />
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="1.4*"/></Grid.ColumnDefinitions>
+                            <Button x:Name="CancelDismissButton" Content="İmtina" MinHeight="56" Margin="0,0,6,0" Click="CloseCancel" />
+                            <Button x:Name="CancelConfirmButton" Grid.Column="1" Content="Ləğvi təsdiqlə" MinHeight="56" Margin="6,0,0,0"
+                                    Background="{StaticResource Danger}" BorderBrush="{StaticResource Danger}" Foreground="White"
+                                    Click="ConfirmCancel" />
                         </Grid>
                     </StackPanel>
                 </Border>

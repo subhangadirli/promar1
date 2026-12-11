@@ -71,6 +71,8 @@ access.Protect(api.MapPost("/products", CreateProduct), Access.Admin, Permission
 access.Protect(api.MapPut("/products/{id:guid}", UpdateProduct), Access.Admin, PermissionKeys.BoProducts);
 access.Protect(api.MapGet("/sales", GetSales), Access.Admin, PermissionKeys.BoReportSales);
 access.Protect(api.MapPost("/sales", SaveSale), Access.Pos);
+access.Protect(api.MapGet("/cancellations", GetCancellations), Access.Admin, PermissionKeys.BoReportSales, PermissionKeys.PosCancelHistory);
+access.Protect(api.MapPost("/cancellations", SaveCancellation), Access.Pos);
 
 access.Protect(api.MapGet("/permissions", () => Results.Ok(PermissionKeys.All)), Access.Admin,
     PermissionKeys.BoRoles, PermissionKeys.BoUsers, PermissionKeys.BoEmployees);
@@ -250,6 +252,59 @@ static async Task<IResult> SaveSale(SaleDto sale, PostgresStore store, Cancellat
         SaleWriteResult.Added => Results.Created("/api/sales", new { sale.Id, duplicate = false }),
         SaleWriteResult.Duplicate => Results.Ok(new { sale.Id, duplicate = true }),
         _ => Results.Conflict(new { message = "Bu əməliyyat ID-si başqa satış məlumatı ilə qeyd olunub." })
+    };
+}
+
+static async Task<IResult> GetCancellations(DateTimeOffset? from, DateTimeOffset? to, int? limit, int? offset,
+    PostgresStore store, CancellationToken ct)
+{
+    var take = limit ?? 500;
+    var skip = offset ?? 0;
+    if (take is < 1 or > 1000 || skip is < 0 or > 1_000_000 || (from.HasValue && to.HasValue && from > to))
+        return Results.BadRequest(new { message = "Ləğv tarixçəsi süzgəci və ya səhifələmə parametrləri düzgün deyil." });
+
+    var audits = await store.GetCancellationsAsync(from?.ToUniversalTime(), to?.ToUniversalTime(), take, skip, ct);
+    return Results.Ok(audits);
+}
+
+static async Task<IResult> SaveCancellation(CancellationAuditDto audit, PostgresStore store, CancellationToken ct)
+{
+    var tableName = audit.TableName?.Trim();
+    var reason = audit.Reason?.Trim();
+    var actorName = audit.ActorName?.Trim();
+    var approverName = string.IsNullOrWhiteSpace(audit.ApproverName) ? null : audit.ApproverName.Trim();
+    if (audit.Id == Guid.Empty || audit.Kind is not ("item" or "order") || audit.TableId < 1 ||
+        tableName is not { Length: > 0 and <= 80 } || tableName.Any(char.IsControl) ||
+        audit.CancelledAt == default ||
+        reason is not { Length: >= 2 and <= 200 } || reason.Any(char.IsControl) ||
+        audit.ActorUserId == Guid.Empty || actorName is not { Length: > 0 and <= 100 } || actorName.Any(char.IsControl) ||
+        (audit.ApproverUserId.HasValue && (audit.ApproverUserId.Value == Guid.Empty || approverName is null)) ||
+        (!audit.ApproverUserId.HasValue && approverName is not null) ||
+        (approverName is not null && (approverName.Length > 100 || approverName.Any(char.IsControl))) ||
+        !IsMoney(audit.TotalAmount) || audit.Items is not { Length: > 0 and <= 500 } ||
+        audit.Items.Any(item => item is null || item.ProductId == Guid.Empty ||
+            item.Name is not { Length: > 0 and <= 140 } || item.Name.Any(char.IsControl) ||
+            item.Quantity is < 1 or > 10000 || item.SentQuantity < 0 || item.SentQuantity > item.Quantity ||
+            !IsMoney(item.UnitPrice)) ||
+        audit.Items.Sum(item => item.Quantity * item.UnitPrice) != audit.TotalAmount)
+    {
+        return Results.BadRequest(new { message = "Ləğv audit qeydi düzgün deyil." });
+    }
+
+    audit = audit with
+    {
+        TableName = tableName,
+        Reason = reason,
+        ActorName = actorName,
+        ApproverName = approverName,
+        CancelledAt = audit.CancelledAt.ToUniversalTime()
+    };
+
+    return await store.AddCancellationAsync(audit, ct) switch
+    {
+        SaleWriteResult.Added => Results.Created("/api/cancellations", new { audit.Id, duplicate = false }),
+        SaleWriteResult.Duplicate => Results.Ok(new { audit.Id, duplicate = true }),
+        _ => Results.Conflict(new { message = "Bu ləğv əməliyyat ID-si başqa məlumatla qeyd olunub." })
     };
 }
 

@@ -133,6 +133,12 @@ const iconPaths = {
       <path d="M8 11V7a4 4 0 0 1 8 0v4" />
     </>
   ),
+  cancel: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m15 9-6 6m0-6 6 6" />
+    </>
+  ),
   trash: <path d="M3 6h18M8 6V3h8v3m3 0-1 15H6L5 6m5 4v7m4-7v7" />
 };
 

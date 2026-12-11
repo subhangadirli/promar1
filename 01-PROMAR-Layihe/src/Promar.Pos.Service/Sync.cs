@@ -13,11 +13,11 @@ internal sealed class SyncCoordinator(PosStore store, PosOptions options, IHttpC
     public async Task<SyncResultDto> RefreshAsync(CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(options.CloudUrl))
-            return new SyncResultDto("notConfigured", store.ReadCatalog().Count, 0, store.CountSyncIssues(), store.CountStaff());
+            return new SyncResultDto("notConfigured", store.ReadCatalog().Count, 0, store.CountSyncIssues(), store.CountStaff(), 0);
         if (!Uri.TryCreate(options.CloudUrl.TrimEnd('/') + "/", UriKind.Absolute, out var origin) ||
             (origin.Scheme != Uri.UriSchemeHttps && !(origin.Scheme == Uri.UriSchemeHttp && origin.IsLoopback)) ||
             !string.IsNullOrEmpty(origin.UserInfo) || !string.IsNullOrEmpty(origin.Query) || !string.IsNullOrEmpty(origin.Fragment))
-            return new SyncResultDto("invalidCloudUrl", store.ReadCatalog().Count, 0, store.CountSyncIssues(), store.CountStaff());
+            return new SyncResultDto("invalidCloudUrl", store.ReadCatalog().Count, 0, store.CountSyncIssues(), store.CountStaff(), 0);
 
         await _gate.WaitAsync(cancellationToken);
         try
@@ -99,9 +99,48 @@ internal sealed class SyncCoordinator(PosStore store, PosOptions options, IHttpC
                 logger.LogWarning("POS satış növbəsi göndərilmədi ({ErrorType}).", error.GetType().Name);
             }
 
+            var cancellationsForwarded = 0;
+            var cancellationsReady = true;
+            try
+            {
+                foreach (var audit in store.PendingCancellations())
+                {
+                    using var response = await client.PostAsJsonAsync("api/cancellations", audit, cancellationToken);
+                    if (response.IsSuccessStatusCode)
+                    {
+                        store.MarkCancellationSynced(audit.Id);
+                        cancellationsForwarded++;
+                        continue;
+                    }
+
+                    if (response.StatusCode == HttpStatusCode.NotFound)
+                    {
+                        cancellationsReady = false;
+                        break;
+                    }
+
+                    if (IsPermanentRejection(response.StatusCode))
+                    {
+                        var reason = await ReadErrorDetailAsync(response, cancellationToken);
+                        store.MarkCancellationSyncIssue(audit.Id, (int)response.StatusCode, reason);
+                        cancellationsReady = false;
+                        logger.LogWarning("POS ləğv auditi ({AuditId}) server tərəfindən rədd edildi ({StatusCode}).",
+                            audit.Id, (int)response.StatusCode);
+                        continue;
+                    }
+
+                    response.EnsureSuccessStatusCode();
+                }
+            }
+            catch (Exception error) when (IsSyncError(error, cancellationToken))
+            {
+                cancellationsReady = false;
+                logger.LogWarning("POS ləğv auditi növbəsi göndərilmədi ({ErrorType}).", error.GetType().Name);
+            }
+
             var syncIssues = store.CountSyncIssues();
-            var status = catalogReady && staffReady && salesReady && syncIssues == 0 ? "synced" : "pending";
-            return new SyncResultDto(status, products, salesForwarded, syncIssues, staff);
+            var status = catalogReady && staffReady && salesReady && cancellationsReady && syncIssues == 0 ? "synced" : "pending";
+            return new SyncResultDto(status, products, salesForwarded, syncIssues, staff, cancellationsForwarded);
         }
         finally
         {

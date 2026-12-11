@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private readonly PosApi _api = new();
     private readonly DispatcherTimer _clockTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly StringBuilder _pinBuffer = new(MaxPinLength);
+    private readonly StringBuilder _managerPinBuffer = new(MaxPinLength);
     private readonly string _pendingPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PROMAR", "pending-checkout.json");
     private Product[] _catalog = [];
@@ -34,7 +35,13 @@ public partial class MainWindow : Window
     private bool _busy;
     private bool _staffConfigured;
     private bool _menuOpenedFromPin;
+    private bool _menuShowsCancellations;
     private PosStaffMemberDto? _activeStaff;
+    private OrderLine? _cancelLine;
+    private bool _cancelWholeOrder;
+    private int _cancelQuantity = 1;
+    private bool _requireManagerPin;
+    private Guid _cancelOperationId;
     private PendingCheckout? _pendingCheckout;
     private bool _pendingCheckoutRejected;
     private string _paymentMethod = "cash";
@@ -90,9 +97,13 @@ public partial class MainWindow : Window
         HallMenu.Visibility = Visibility.Collapsed;
         HallView.Visibility = Visibility.Collapsed;
         CheckoutOverlay.Visibility = Visibility.Collapsed;
+        CancelOverlay.Visibility = Visibility.Collapsed;
         OrderView.IsEnabled = true;
         PinView.Visibility = Visibility.Visible;
         _pinBuffer.Clear();
+        _managerPinBuffer.Clear();
+        _cancelLine = null;
+        _cancelWholeOrder = false;
         UpdatePinDisplay(errorMessage);
         UpdateHeaderState();
     }
@@ -135,9 +146,8 @@ public partial class MainWindow : Window
         OrderSubtitle.Text = string.IsNullOrWhiteSpace(waiter) ? "Zal · Sifariş" : $"Zal · {waiter}";
     }
 
-    private void UpdatePinDisplay(string? errorMessage = null)
+    private static string FormatMaskedDots(int count)
     {
-        var count = _pinBuffer.Length;
         var slots = Math.Max(MinPinLength, count);
         var dots = new StringBuilder(slots * 3);
         for (var i = 0; i < slots; i++)
@@ -146,8 +156,13 @@ public partial class MainWindow : Window
                 dots.Append("  ");
             dots.Append(i < count ? '●' : '○');
         }
+        return dots.ToString();
+    }
 
-        PinDotsText.Text = dots.ToString();
+    private void UpdatePinDisplay(string? errorMessage = null)
+    {
+        var count = _pinBuffer.Length;
+        PinDotsText.Text = FormatMaskedDots(count);
         PinDotsText.Foreground = Brush(count > 0 ? "Blue" : "Muted");
         PinErrorText.Text = errorMessage ?? "";
         var hasError = !string.IsNullOrWhiteSpace(errorMessage);
@@ -236,8 +251,21 @@ public partial class MainWindow : Window
 
     private async void WindowPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (_busy)
+            return;
+
+        if (CancelOverlay.Visibility == Visibility.Visible)
+        {
+            if (e.Key == Key.Escape)
+            {
+                CloseCancelCore();
+                e.Handled = true;
+            }
+            return;
+        }
+
         if (PinView.Visibility != Visibility.Visible || HallMenu.Visibility == Visibility.Visible ||
-            CheckoutOverlay.Visibility == Visibility.Visible || _busy)
+            CheckoutOverlay.Visibility == Visibility.Visible)
             return;
 
         if (Keyboard.Modifiers == ModifierKeys.None && e.Key is >= Key.D0 and <= Key.D9)
@@ -305,8 +333,9 @@ public partial class MainWindow : Window
     private async void OpenPinServiceMenu(object sender, RoutedEventArgs e)
     {
         _menuOpenedFromPin = true;
+        UpdateMenuTabs();
         HallMenu.Visibility = Visibility.Visible;
-        await RunAsync(LoadPrintJobsAsync);
+        await RunAsync(LoadMenuTabAsync);
     }
 
     private async Task<string?> LoadPendingCheckoutAsync()
@@ -439,8 +468,9 @@ public partial class MainWindow : Window
         if (opening)
         {
             _menuOpenedFromPin = PinView.Visibility == Visibility.Visible;
+            UpdateMenuTabs();
             HallMenu.Visibility = Visibility.Visible;
-            await RunAsync(LoadPrintJobsAsync);
+            await RunAsync(LoadMenuTabAsync);
             return;
         }
 
@@ -450,6 +480,51 @@ public partial class MainWindow : Window
         else
             ShowHallView();
     }
+
+    private void UpdateMenuTabs()
+    {
+        PrintQueuePanel.Visibility = _menuShowsCancellations ? Visibility.Collapsed : Visibility.Visible;
+        CancelHistoryPanel.Visibility = _menuShowsCancellations ? Visibility.Visible : Visibility.Collapsed;
+
+        MenuPrintTabButton.Background = Brush(_menuShowsCancellations ? "Surface" : "Selection");
+        MenuPrintTabButton.BorderBrush = Brush(_menuShowsCancellations ? "Line" : "Blue");
+        MenuPrintTabButton.Foreground = Brush(_menuShowsCancellations ? "Ink" : "Blue");
+
+        MenuCancelTabButton.Background = Brush(_menuShowsCancellations ? "Selection" : "Surface");
+        MenuCancelTabButton.BorderBrush = Brush(_menuShowsCancellations ? "Blue" : "Line");
+        MenuCancelTabButton.Foreground = Brush(_menuShowsCancellations ? "Blue" : "Ink");
+    }
+
+    private Task LoadMenuTabAsync() => _menuShowsCancellations ? LoadCancellationsAsync() : LoadPrintJobsAsync();
+
+    private async Task LoadCancellationsAsync()
+    {
+        var audits = await _api.CancellationsAsync();
+        var items = audits.Select(audit => new CancellationListItem(audit)).ToArray();
+        CancelHistoryList.ItemsSource = items;
+        CancelHistoryEmpty.Visibility = items.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void ShowPrintQueueTab(object sender, RoutedEventArgs e)
+    {
+        _menuShowsCancellations = false;
+        UpdateMenuTabs();
+        await RunAsync(LoadPrintJobsAsync);
+    }
+
+    private async void ShowCancelHistoryTab(object sender, RoutedEventArgs e)
+    {
+        _menuShowsCancellations = true;
+        UpdateMenuTabs();
+        await RunAsync(LoadCancellationsAsync);
+    }
+
+    private async void RefreshMenuTab(object sender, RoutedEventArgs e) =>
+        await RunAsync(async () =>
+        {
+            await LoadMenuTabAsync();
+            ShowStatus(_menuShowsCancellations ? "Ləğv tarixçəsi yeniləndi." : "Çap növbəsi yeniləndi.");
+        });
 
     private async Task LoadPrintJobsAsync()
     {
@@ -469,13 +544,6 @@ public partial class MainWindow : Window
         PrintReprintButton.IsEnabled = selected?.CanReprint == true;
         PrintResolveButton.IsEnabled = selected?.CanResolve == true;
     }
-
-    private async void RefreshPrintJobs(object sender, RoutedEventArgs e) =>
-        await RunAsync(async () =>
-        {
-            await LoadPrintJobsAsync();
-            ShowStatus("Çap növbəsi yeniləndi.");
-        });
 
     private async void RetrySelectedPrint(object sender, RoutedEventArgs e)
     {
@@ -532,7 +600,7 @@ public partial class MainWindow : Window
             var status = await _api.AuthStatusAsync();
             _staffConfigured = status.StaffConfigured;
             UpdateHeaderState();
-            await LoadPrintJobsAsync();
+            await LoadMenuTabAsync();
             if (!_staffConfigured)
                 await RefreshHallAsync();
             ShowStatus("Servis açarı bu sessiyaya tətbiq edildi.");
@@ -721,12 +789,22 @@ public partial class MainWindow : Window
             ToggleCatalog();
             return Task.CompletedTask;
         }, whiteText: _allProducts);
+        AddOperation("Məhsulu ləğv et", "\uE74D", "Surface", selected is { SentQuantity: > 0 }, () =>
+        {
+            OpenCancelItem(selected!);
+            return Task.CompletedTask;
+        }, dangerText: true);
+        AddOperation("Sifarişi ləğv et", "\uE711", "Surface", hasOrder, () =>
+        {
+            OpenCancelOrder();
+            return Task.CompletedTask;
+        }, dangerText: true);
         AddOperation("Zala qayıt", "\uE72B", "Surface", true, () => RunAsync(ReturnToHallAsync));
     }
 
-    private void AddOperation(string label, string glyph, string background, bool enabled, Func<Task> action, bool whiteText = false)
+    private void AddOperation(string label, string glyph, string background, bool enabled, Func<Task> action, bool whiteText = false, bool dangerText = false)
     {
-        var foreground = whiteText ? Brushes.White : Brush(background == "Sand" ? "SandInk" : "Ink");
+        var foreground = whiteText ? Brushes.White : Brush(dangerText ? "Danger" : background == "Sand" ? "SandInk" : "Ink");
         var icon = new TextBlock { Text = glyph, Foreground = foreground, FontSize = 20, VerticalAlignment = VerticalAlignment.Center };
         if (glyph.Length == 1 && char.GetUnicodeCategory(glyph[0]) == System.Globalization.UnicodeCategory.PrivateUse)
             icon.FontFamily = new FontFamily("Segoe MDL2 Assets");
@@ -743,6 +821,269 @@ public partial class MainWindow : Window
         AutomationProperties.SetName(button, label);
         button.Click += async (_, _) => await action();
         OperationsActions.Children.Add(button);
+    }
+
+    private bool HasDirectCancelPermission() =>
+        _activeStaff?.Permissions is { } perms && Array.IndexOf(perms, PermissionKeys.PosCancelSentItem) >= 0;
+
+    private void OpenCancelItem(OrderLine line)
+    {
+        if (_table is null)
+            return;
+        _cancelLine = line;
+        _cancelWholeOrder = false;
+        _cancelQuantity = 1;
+        _cancelOperationId = Guid.NewGuid();
+        _requireManagerPin = !HasDirectCancelPermission();
+        _managerPinBuffer.Clear();
+
+        CancelTitle.Text = "Məhsulun ləğvi";
+        CancelSummaryText.Text = $"{_table.Name} · {line.Name} (göndərilmiş: {line.SentQuantity} / {line.Quantity})";
+        CancelQuantitySection.Visibility = Visibility.Visible;
+        CancelReasonBox.Text = "";
+        ManagerPinSection.Visibility = _requireManagerPin ? Visibility.Visible : Visibility.Collapsed;
+        SetCancelError(null);
+        UpdateCancelQuantityDisplay();
+        UpdateQuickReasonSelection();
+        UpdateManagerPinDisplay();
+
+        CancelOverlay.Visibility = Visibility.Visible;
+        OrderView.IsEnabled = false;
+        CancelReasonBox.Focus();
+    }
+
+    private void OpenCancelOrder()
+    {
+        if (_table is null || _order is null)
+            return;
+        _cancelLine = null;
+        _cancelWholeOrder = true;
+        _cancelQuantity = 1;
+        _cancelOperationId = Guid.NewGuid();
+        _requireManagerPin = !HasDirectCancelPermission();
+        _managerPinBuffer.Clear();
+
+        CancelTitle.Text = "Sifarişin ləğvi";
+        CancelSummaryText.Text = $"{_table.Name} · Bütün sifariş · {_order.Lines.Length} sətir · {PosAmount.Format(_order.Total)}";
+        CancelQuantitySection.Visibility = Visibility.Collapsed;
+        CancelReasonBox.Text = "";
+        ManagerPinSection.Visibility = _requireManagerPin ? Visibility.Visible : Visibility.Collapsed;
+        SetCancelError(null);
+        UpdateQuickReasonSelection();
+        UpdateManagerPinDisplay();
+
+        CancelOverlay.Visibility = Visibility.Visible;
+        OrderView.IsEnabled = false;
+        CancelReasonBox.Focus();
+    }
+
+    private void UpdateCancelQuantityDisplay()
+    {
+        var max = Math.Max(1, _cancelLine?.Quantity ?? 1);
+        _cancelQuantity = Math.Clamp(_cancelQuantity, 1, max);
+        CancelQtyText.Text = $"{_cancelQuantity} / {max}";
+        CancelQtyMinus.IsEnabled = _cancelQuantity > 1;
+        CancelQtyPlus.IsEnabled = _cancelQuantity < max;
+    }
+
+    private void DecreaseCancelQuantity(object sender, RoutedEventArgs e)
+    {
+        if (_cancelLine is null || _cancelQuantity <= 1)
+            return;
+        _cancelQuantity--;
+        _cancelOperationId = Guid.NewGuid();
+        UpdateCancelQuantityDisplay();
+    }
+
+    private void IncreaseCancelQuantity(object sender, RoutedEventArgs e)
+    {
+        if (_cancelLine is null || _cancelQuantity >= _cancelLine.Quantity)
+            return;
+        _cancelQuantity++;
+        _cancelOperationId = Guid.NewGuid();
+        UpdateCancelQuantityDisplay();
+    }
+
+    private void ChooseCancelReason(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Content: string reason })
+        {
+            CancelReasonBox.Text = reason;
+            CancelReasonBox.CaretIndex = reason.Length;
+            UpdateQuickReasonSelection();
+            SetCancelError(null);
+        }
+    }
+
+    private void CancelReasonChanged(object sender, TextChangedEventArgs e)
+    {
+        UpdateQuickReasonSelection();
+        if (CancelErrorText.Visibility == Visibility.Visible)
+            SetCancelError(null);
+    }
+
+    private void UpdateQuickReasonSelection()
+    {
+        var current = CancelReasonBox.Text.Trim();
+        foreach (var child in CancelQuickReasons.Children)
+        {
+            if (child is Button button && button.Content is string text)
+            {
+                var selected = string.Equals(text, current, StringComparison.CurrentCultureIgnoreCase);
+                button.Background = Brush(selected ? "Selection" : "Surface");
+                button.BorderBrush = Brush(selected ? "Blue" : "Line");
+                button.Foreground = Brush(selected ? "Blue" : "Ink");
+            }
+        }
+    }
+
+    private void UpdateManagerPinDisplay(bool hasError = false)
+    {
+        var count = _managerPinBuffer.Length;
+        ManagerPinDotsText.Text = FormatMaskedDots(count);
+        ManagerPinDotsText.Foreground = Brush(count > 0 ? "Blue" : "Muted");
+        ManagerPinReadoutBorder.BorderBrush = Brush(hasError ? "Danger" : count > 0 ? "Blue" : "Line");
+    }
+
+    private void ManagerPinDigitClick(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _managerPinBuffer.Length >= MaxPinLength)
+            return;
+        if (sender is Button { Tag: string text } && text.Length == 1 && char.IsAsciiDigit(text[0]))
+        {
+            _managerPinBuffer.Append(text[0]);
+            UpdateManagerPinDisplay();
+            SetCancelError(null);
+        }
+    }
+
+    private void ClearManagerPin(object sender, RoutedEventArgs e)
+    {
+        if (_busy)
+            return;
+        _managerPinBuffer.Clear();
+        UpdateManagerPinDisplay();
+        SetCancelError(null);
+    }
+
+    private void BackspaceManagerPin(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _managerPinBuffer.Length == 0)
+            return;
+        _managerPinBuffer.Length--;
+        UpdateManagerPinDisplay();
+        SetCancelError(null);
+    }
+
+    private void SetCancelError(string? message)
+    {
+        CancelErrorText.Text = message ?? "";
+        CancelErrorText.Visibility = string.IsNullOrWhiteSpace(message) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void CloseCancel(object sender, RoutedEventArgs e) => CloseCancelCore();
+
+    private void CloseCancelCore()
+    {
+        _managerPinBuffer.Clear();
+        UpdateManagerPinDisplay();
+        _cancelLine = null;
+        _cancelWholeOrder = false;
+        CancelOverlay.Visibility = Visibility.Collapsed;
+        OrderView.IsEnabled = true;
+        OperationsToggle.Focus();
+    }
+
+    private async void ConfirmCancel(object sender, RoutedEventArgs e)
+    {
+        if (_table is null || (!_cancelWholeOrder && _cancelLine is null))
+            return;
+
+        var reason = CancelReasonBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            SetCancelError("Ləğv səbəbini seçin və ya daxil edin.");
+            CancelReasonBox.Focus();
+            return;
+        }
+
+        string? managerPin = null;
+        if (_requireManagerPin)
+        {
+            if (_managerPinBuffer.Length < MinPinLength || _managerPinBuffer.Length > MaxPinLength)
+            {
+                UpdateManagerPinDisplay(hasError: true);
+                SetCancelError("Menecer PIN kodu 4–8 rəqəmdən ibarət olmalıdır.");
+                return;
+            }
+            managerPin = _managerPinBuffer.ToString();
+        }
+
+        var tableId = _table.Id;
+        var wholeOrder = _cancelWholeOrder;
+        var targetLine = _cancelLine;
+        var quantity = _cancelQuantity;
+        var operationId = _cancelOperationId;
+
+        await RunAsync(async () =>
+        {
+            CancelResult result;
+            try
+            {
+                result = wholeOrder
+                    ? await _api.CancelOrderAsync(tableId, reason, managerPin, operationId)
+                    : await _api.CancelItemAsync(tableId, targetLine!.ProductId, quantity, reason, managerPin, operationId);
+            }
+            catch (PosResponseException error) when (ShouldLockOnUnauthorized(error))
+            {
+                _managerPinBuffer.Clear();
+                CancelOverlay.Visibility = Visibility.Collapsed;
+                OrderView.IsEnabled = true;
+                await LockTerminalCoreAsync(error.Message, callServerLogout: false);
+                return;
+            }
+            catch (PosResponseException error) when (error.StatusCode == HttpStatusCode.Forbidden)
+            {
+                _requireManagerPin = true;
+                ManagerPinSection.Visibility = Visibility.Visible;
+                _managerPinBuffer.Clear();
+                UpdateManagerPinDisplay(hasError: true);
+                SetCancelError(error.Message);
+                return;
+            }
+            catch (PosResponseException error) when (error.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                _managerPinBuffer.Clear();
+                UpdateManagerPinDisplay(hasError: true);
+                SetCancelError(error.Message);
+                return;
+            }
+            catch (PosResponseException error)
+            {
+                _managerPinBuffer.Clear();
+                UpdateManagerPinDisplay();
+                SetCancelError(error.Message);
+                return;
+            }
+            catch (Exception error) when (error is HttpRequestException or TaskCanceledException)
+            {
+                SetCancelError("Yerli POS servisi cavab vermir. Yenidən cəhd edin.");
+                return;
+            }
+
+            CloseCancelCore();
+
+            var summary = wholeOrder ? "Sifariş ləğv edildi." : "Məhsul ləğv edildi.";
+            if (result.KitchenPrint is { } kitchenPrint)
+                summary = $"{summary} {PrintMessage(kitchenPrint, "Mətbəx ləğv çeki")}";
+
+            if (wholeOrder)
+                await ReturnToHallAsync();
+            else
+                ShowOrder(result.Order);
+
+            ShowStatus(summary);
+        });
     }
 
     private Task SendKitchenAsync() => RunAsync(async () =>

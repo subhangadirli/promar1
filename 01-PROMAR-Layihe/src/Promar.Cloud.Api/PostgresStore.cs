@@ -79,6 +79,12 @@ internal sealed class PostgresStore(NpgsqlDataSource dataSource)
             );
             CREATE INDEX IF NOT EXISTS promar_sessions_user_id_idx ON promar_sessions (user_id);
             CREATE INDEX IF NOT EXISTS promar_sessions_expires_at_idx ON promar_sessions (expires_at);
+            CREATE TABLE IF NOT EXISTS promar_cancellations (
+                id uuid PRIMARY KEY,
+                cancelled_at timestamptz NOT NULL,
+                payload jsonb NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS promar_cancellations_cancelled_at_idx ON promar_cancellations (cancelled_at DESC, id);
             """, connection, transaction);
         await command.ExecuteNonQueryAsync(ct);
         await transaction.CommitAsync(ct);
@@ -174,6 +180,62 @@ internal sealed class PostgresStore(NpgsqlDataSource dataSource)
         {
             var sale = JsonSerializer.Deserialize<SaleDto>(reader.GetString(0), Json);
             if (sale is not null) items.Add(sale);
+        }
+        return items;
+    }
+
+    public async Task<SaleWriteResult> AddCancellationAsync(CancellationAuditDto audit, CancellationToken ct)
+    {
+        var payload = JsonSerializer.Serialize(audit, Json);
+        await using var insert = dataSource.CreateCommand("""
+            INSERT INTO promar_cancellations (id, cancelled_at, payload) VALUES ($1, $2, $3)
+            ON CONFLICT (id) DO NOTHING
+            """);
+        insert.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = audit.Id });
+        insert.Parameters.Add(new NpgsqlParameter<DateTimeOffset> { TypedValue = audit.CancelledAt });
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Jsonb, Value = payload });
+        if (await insert.ExecuteNonQueryAsync(ct) == 1)
+            return SaleWriteResult.Added;
+
+        await using var check = dataSource.CreateCommand("SELECT payload = $2 FROM promar_cancellations WHERE id = $1");
+        check.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = audit.Id });
+        check.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Jsonb, Value = payload });
+        return await check.ExecuteScalarAsync(ct) is true ? SaleWriteResult.Duplicate : SaleWriteResult.Conflict;
+    }
+
+    public async Task<IReadOnlyList<CancellationAuditDto>> GetCancellationsAsync(
+        DateTimeOffset? from, DateTimeOffset? to, int limit, int offset, CancellationToken ct)
+    {
+        var conditions = new List<string>();
+        var parameters = new List<NpgsqlParameter>();
+        if (from.HasValue)
+        {
+            parameters.Add(new NpgsqlParameter<DateTimeOffset> { TypedValue = from.Value });
+            conditions.Add($"cancelled_at >= ${parameters.Count}");
+        }
+        if (to.HasValue)
+        {
+            parameters.Add(new NpgsqlParameter<DateTimeOffset> { TypedValue = to.Value });
+            conditions.Add($"cancelled_at <= ${parameters.Count}");
+        }
+
+        parameters.Add(new NpgsqlParameter<int> { TypedValue = limit });
+        var limitPlaceholder = $"${parameters.Count}";
+        parameters.Add(new NpgsqlParameter<int> { TypedValue = offset });
+        var offsetPlaceholder = $"${parameters.Count}";
+
+        var where = conditions.Count > 0 ? $"WHERE {string.Join(" AND ", conditions)} " : "";
+        await using var command = dataSource.CreateCommand(
+            $"SELECT payload FROM promar_cancellations {where}ORDER BY cancelled_at DESC, id LIMIT {limitPlaceholder} OFFSET {offsetPlaceholder}");
+        foreach (var parameter in parameters)
+            command.Parameters.Add(parameter);
+
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        var items = new List<CancellationAuditDto>();
+        while (await reader.ReadAsync(ct))
+        {
+            var audit = JsonSerializer.Deserialize<CancellationAuditDto>(reader.GetString(0), Json);
+            if (audit is not null) items.Add(audit);
         }
         return items;
     }

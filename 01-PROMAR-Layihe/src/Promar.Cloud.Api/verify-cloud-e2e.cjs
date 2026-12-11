@@ -457,7 +457,7 @@ async function main() {
     // 4. Live POS Service syncs catalog + staff from Cloud API, creates order, prints, checks out, and syncs sale back to PostgreSQL.
     await startPos();
     const firstSync = await api(posUrl, '/api/sync', { method: 'POST', key: localKey });
-    assert.deepEqual(firstSync, { status: 'synced', products: 3, salesForwarded: 0, syncIssues: 0, staff: 2 });
+    assert.deepEqual(firstSync, { status: 'synced', products: 3, salesForwarded: 0, syncIssues: 0, staff: 2, cancellationsForwarded: 0 });
     const posCatalog = await api(posUrl, '/api/catalog', { key: localKey });
     assert.equal(posCatalog.length, 3);
     const posStaff = await api(posUrl, '/api/staff', { key: localKey });
@@ -503,7 +503,7 @@ async function main() {
     assert.equal(sale.waiterName, 'Elvin Məmmədov');
 
     const secondSync = await api(posUrl, '/api/sync', { method: 'POST', key: localKey });
-    assert.deepEqual(secondSync, { status: 'synced', products: 3, salesForwarded: 1, syncIssues: 0, staff: 2 });
+    assert.deepEqual(secondSync, { status: 'synced', products: 3, salesForwarded: 1, syncIssues: 0, staff: 2, cancellationsForwarded: 0 });
 
     const cloudSales = await api(cloudUrl, '/api/sales', { token: adminToken });
     assert.equal(cloudSales.length, 1);
@@ -549,7 +549,7 @@ async function main() {
     await api(posUrl, '/api/orders/5/checkout', { method: 'POST', key: localKey, session: posSession, body: { paymentMethod: 'cash', operationId: healthyId } });
 
     const conflictSync = await api(posUrl, '/api/sync', { method: 'POST', key: localKey });
-    assert.deepEqual(conflictSync, { status: 'pending', products: 3, salesForwarded: 1, syncIssues: 1, staff: 2 });
+    assert.deepEqual(conflictSync, { status: 'pending', products: 3, salesForwarded: 1, syncIssues: 1, staff: 2, cancellationsForwarded: 0 });
     const posSyncIssues = await api(posUrl, '/api/sales/sync-issues', { key: localKey });
     assert.equal(posSyncIssues.length, 1);
     assert.equal(posSyncIssues[0].id, conflictId);
@@ -576,6 +576,57 @@ async function main() {
     await api(cloudUrl, '/api/sales?limit=1001', { key: adminKey, code: 400 });
     await api(cloudUrl, '/api/sales?offset=-1', { key: adminKey, code: 400 });
     await api(cloudUrl, `/api/sales?from=${futureIso}&to=${pastIso}`, { key: adminKey, code: 400 });
+
+    // 5d. P2-4: Sent-item cancellation with manager PIN approval, whole-order cancellation, kitchen slip, and PostgreSQL audit sync.
+    await api(posUrl, '/api/orders/8/items', { method: 'POST', key: localKey, session: posSession, body: { productId: kabab.id, delta: 2 } });
+    await api(posUrl, '/api/orders/8/items', { method: 'POST', key: localKey, session: posSession, body: { productId: ayran.id, delta: 1 } });
+    await api(posUrl, '/api/orders/8/kitchen', { method: 'POST', key: localKey, session: posSession });
+    await eventually(() => kitchenReceipts.length === 2, 'table 8 kitchen receipt');
+
+    // Waiter (Elvin, no pos.cancel_sent_item) fails without manager PIN (403) and succeeds with Nigar's manager PIN (9876).
+    await api(posUrl, `/api/orders/8/items/${kabab.id}/cancel`, {
+      method: 'POST', key: localKey, session: posSession, code: 403,
+      body: { quantity: 1, reason: 'Müştəri imtina etdi' }
+    });
+    const cancelledLine = await api(posUrl, `/api/orders/8/items/${kabab.id}/cancel`, {
+      method: 'POST', key: localKey, session: posSession, code: 200,
+      body: { quantity: 1, reason: 'Müştəri imtina etdi', managerPin: '9876' }
+    });
+    assert.equal(cancelledLine.audit.actorUserId, userWaiter.id);
+    assert.equal(cancelledLine.audit.approverUserId, userManager.id);
+    assert.equal(cancelledLine.audit.approverName, 'Nigar Əliyeva');
+    assert.equal(cancelledLine.audit.totalAmount, 10.50);
+    await eventually(() => kitchenReceipts.length === 3, 'table 8 kitchen cancellation receipt');
+    assert.match(kitchenReceipts[2].toString('ascii'), /Metbex legvi/i);
+    assert.match(kitchenReceipts[2].toString('ascii'), /Tesdiq: Nigar/);
+
+    const managerPosPin = await api(posUrl, '/api/auth/pin', { method: 'POST', key: localKey, body: { pin: '9876' } });
+    const cancelledOrder = await api(posUrl, '/api/orders/8/cancel-order', {
+      method: 'POST', key: localKey, session: managerPosPin.token, code: 200,
+      body: { reason: 'Qonaq getdi' }
+    });
+    assert.equal(cancelledOrder.audit.kind, 'order');
+    assert.equal(cancelledOrder.audit.approverUserId, null);
+    assert.equal(cancelledOrder.order.lines.length, 0);
+    await eventually(() => kitchenReceipts.length === 4, 'table 8 order cancellation receipt');
+
+    const auditSync = await api(posUrl, '/api/sync', { method: 'POST', key: localKey });
+    assert.equal(auditSync.cancellationsForwarded, 2);
+
+    const cloudCancels = await api(cloudUrl, '/api/cancellations', { token: adminToken });
+    assert.equal(cloudCancels.length, 2);
+    assert.ok(cloudCancels.some(c => c.id === cancelledLine.audit.id && c.approverName === 'Nigar Əliyeva'));
+    assert.ok(cloudCancels.some(c => c.id === cancelledOrder.audit.id && c.kind === 'order'));
+
+    // Cloud cancellations idempotency (200 duplicate) and conflict (409).
+    const dupCancel = await api(cloudUrl, '/api/cancellations', {
+      method: 'POST', key: posKey, code: 200, body: cancelledLine.audit
+    });
+    assert.deepEqual(dupCancel, { id: cancelledLine.audit.id, duplicate: true });
+    await api(cloudUrl, '/api/cancellations', {
+      method: 'POST', key: posKey, code: 409,
+      body: { ...cancelledLine.audit, reason: 'Dəyişdirilmiş səbəb' }
+    });
 
     // 6. Restart Cloud API against same PostgreSQL DB to verify schema idempotency & persistence.
     await finishProcess(cloudChild);

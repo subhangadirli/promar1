@@ -55,6 +55,16 @@ internal sealed class PosStore(PosOptions options) : IDisposable
                 sync_error_message TEXT,
                 sync_failed_at INTEGER
             );
+            CREATE TABLE IF NOT EXISTS cancellations (
+                id TEXT PRIMARY KEY,
+                table_id INTEGER NOT NULL REFERENCES pos_tables(id),
+                cancelled_at INTEGER NOT NULL,
+                body TEXT NOT NULL,
+                cloud_sent_at INTEGER,
+                sync_error_code INTEGER,
+                sync_error_message TEXT,
+                sync_failed_at INTEGER
+            );
             CREATE TABLE IF NOT EXISTS print_jobs (
                 id TEXT PRIMARY KEY,
                 kind TEXT NOT NULL CHECK (kind IN ('kitchen', 'bill')),
@@ -94,6 +104,7 @@ internal sealed class PosStore(PosOptions options) : IDisposable
             CREATE INDEX IF NOT EXISTS ix_pos_sessions_expires ON pos_sessions(expires_at);
             CREATE INDEX IF NOT EXISTS ix_print_jobs_status ON print_jobs(status, kind, available_at);
             CREATE INDEX IF NOT EXISTS ix_sales_cloud_sent_at ON sales(cloud_sent_at);
+            CREATE INDEX IF NOT EXISTS ix_cancellations_sync ON cancellations(cloud_sent_at, sync_failed_at);
             """))
             schema.ExecuteNonQuery();
 
@@ -307,6 +318,197 @@ internal sealed class PosStore(PosOptions options) : IDisposable
 
         transaction.Commit();
         return sale;
+    }
+
+    public CancelResultDto CancelItem(
+        int tableId, Guid productId, CancelItemRequest request, PosStaffMemberDto actor, PosStaffMemberDto? approver,
+        bool kitchenPrinterConfigured)
+    {
+        var reason = ValidateCancelReason(request.Reason);
+        if (productId == Guid.Empty || request.Quantity is < 1 or > 999)
+            throw new PosException(400, "Ləğv ediləcək məhsul və miqdar (1–999) düzgün göstərilməlidir.");
+
+        var operationId = request.OperationId is { } op && op != Guid.Empty ? op : Guid.NewGuid();
+        var operationText = operationId.ToString();
+
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        var tableName = RequireTable(connection, transaction, tableId);
+
+        if (ReadExistingCancellation(connection, transaction, operationText) is { } prior)
+        {
+            if (prior.TableId != tableId || prior.Kind != "item" ||
+                prior.Items.Length != 1 || prior.Items[0].ProductId != productId || prior.Items[0].Quantity != request.Quantity)
+            {
+                throw new PosException(409, "Bu ləğv əməliyyat ID-si başqa əməliyyata aiddir.");
+            }
+            return new CancelResultDto(ViewOrder(connection, transaction, tableId), prior, null);
+        }
+
+        var productText = productId.ToString();
+        var line = ReadLine(connection, transaction, tableId, productText)
+            ?? throw new PosException(404, "Məhsul sifarişdə tapılmadı.");
+        if (request.Quantity > line.Quantity)
+            throw new PosException(409, "Ləğv miqdarı sifarişdəki miqdardan çox ola bilməz.");
+
+        var newQuantity = line.Quantity - request.Quantity;
+        var newSentQuantity = Math.Min(line.SentQuantity, newQuantity);
+        var cancelledSentQuantity = line.SentQuantity - newSentQuantity;
+
+        if (newQuantity == 0)
+        {
+            using var delete = Command(connection, transaction,
+                "DELETE FROM order_lines WHERE table_id = $table AND product_id = $id;",
+                ("$table", tableId), ("$id", productText));
+            delete.ExecuteNonQuery();
+        }
+        else
+        {
+            using var update = Command(connection, transaction, """
+                UPDATE order_lines SET quantity = $qty, sent_quantity = $sent
+                WHERE table_id = $table AND product_id = $id;
+                """, ("$qty", newQuantity), ("$sent", newSentQuantity), ("$table", tableId), ("$id", productText));
+            update.ExecuteNonQuery();
+        }
+
+        var unitPrice = Money.FromCents(line.PriceCents);
+        var cancelledItem = new CancellationItemDto(line.ProductId, line.Name, request.Quantity, cancelledSentQuantity, unitPrice);
+        var now = DateTimeOffset.UtcNow;
+        var audit = new CancellationAuditDto(
+            operationId, "item", tableId, tableName, now, reason,
+            actor.UserId, actor.EmployeeName, approver?.UserId, approver?.EmployeeName,
+            Money.FromCents(request.Quantity * line.PriceCents), [cancelledItem]);
+
+        InsertCancellation(connection, transaction, audit);
+
+        PrintResultDto? kitchenPrint = null;
+        if (line.SendToKitchen && cancelledSentQuantity > 0)
+        {
+            var printId = Guid.NewGuid();
+            var printItems = new[] { new PrintItemDto(line.Name, cancelledSentQuantity) };
+            InsertPrint(connection, transaction, printId, "kitchen", tableId,
+                EscPosReceipt.KitchenCancellation(printId, tableName, printItems, reason, actor.EmployeeName, approver?.EmployeeName, wholeOrder: false),
+                kitchenPrinterConfigured ? "queued" : "unconfigured");
+            kitchenPrint = new PrintResultDto(printId, printItems, kitchenPrinterConfigured ? "queued" : "printerUnavailable");
+        }
+
+        var order = ViewOrder(connection, transaction, tableId);
+        if (order.Lines.Count == 0)
+        {
+            ClearTableOrderAttribution(connection, transaction, tableId);
+            order = order with { WaiterId = null, WaiterName = null };
+        }
+
+        transaction.Commit();
+        return new CancelResultDto(order, audit, kitchenPrint);
+    }
+
+    public CancelResultDto CancelOrder(
+        int tableId, CancelOrderRequest request, PosStaffMemberDto actor, PosStaffMemberDto? approver,
+        bool kitchenPrinterConfigured)
+    {
+        var reason = ValidateCancelReason(request.Reason);
+        var operationId = request.OperationId is { } op && op != Guid.Empty ? op : Guid.NewGuid();
+        var operationText = operationId.ToString();
+
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        var tableName = RequireTable(connection, transaction, tableId);
+
+        if (ReadExistingCancellation(connection, transaction, operationText) is { } prior)
+        {
+            if (prior.TableId != tableId || prior.Kind != "order")
+                throw new PosException(409, "Bu ləğv əməliyyat ID-si başqa əməliyyata aiddir.");
+            return new CancelResultDto(ViewOrder(connection, transaction, tableId), prior, null);
+        }
+
+        var lines = ReadLines(connection, transaction, tableId);
+        if (lines.Count == 0)
+            throw new PosException(409, "Boş sifariş ləğv edilə bilməz.");
+
+        var items = lines.Select(line => new CancellationItemDto(
+            line.ProductId, line.Name, line.Quantity, line.SentQuantity, Money.FromCents(line.PriceCents))).ToArray();
+        var totalAmount = Money.FromCents(lines.Sum(line => line.Quantity * line.PriceCents));
+        var now = DateTimeOffset.UtcNow;
+        var audit = new CancellationAuditDto(
+            operationId, "order", tableId, tableName, now, reason,
+            actor.UserId, actor.EmployeeName, approver?.UserId, approver?.EmployeeName,
+            totalAmount, items);
+
+        using (var clear = Command(connection, transaction, "DELETE FROM order_lines WHERE table_id = $table;", ("$table", tableId)))
+            clear.ExecuteNonQuery();
+        ClearTableOrderAttribution(connection, transaction, tableId);
+        InsertCancellation(connection, transaction, audit);
+
+        PrintResultDto? kitchenPrint = null;
+        var sentKitchenItems = lines
+            .Where(line => line.SendToKitchen && line.SentQuantity > 0)
+            .Select(line => new PrintItemDto(line.Name, line.SentQuantity))
+            .ToArray();
+        if (sentKitchenItems.Length > 0)
+        {
+            var printId = Guid.NewGuid();
+            InsertPrint(connection, transaction, printId, "kitchen", tableId,
+                EscPosReceipt.KitchenCancellation(printId, tableName, sentKitchenItems, reason, actor.EmployeeName, approver?.EmployeeName, wholeOrder: true),
+                kitchenPrinterConfigured ? "queued" : "unconfigured");
+            kitchenPrint = new PrintResultDto(printId, sentKitchenItems, kitchenPrinterConfigured ? "queued" : "printerUnavailable");
+        }
+
+        var emptyOrder = new OrderDto(tableId, [], 0m, null, null);
+        transaction.Commit();
+        return new CancelResultDto(emptyOrder, audit, kitchenPrint);
+    }
+
+    public IReadOnlyList<CancellationAuditDto> ReadCancellations()
+    {
+        using var connection = Open();
+        using var select = Command(connection, null,
+            "SELECT body FROM cancellations ORDER BY cancelled_at DESC, rowid DESC LIMIT 100;");
+        using var reader = select.ExecuteReader();
+        var list = new List<CancellationAuditDto>();
+        while (reader.Read())
+        {
+            var audit = JsonSerializer.Deserialize<CancellationAuditDto>(reader.GetString(0), JsonOptions);
+            if (audit is not null) list.Add(audit);
+        }
+        return list;
+    }
+
+    internal IReadOnlyList<CancellationAuditDto> PendingCancellations()
+    {
+        using var connection = Open();
+        using var select = Command(connection, null, """
+            SELECT body FROM cancellations
+            WHERE cloud_sent_at IS NULL AND sync_failed_at IS NULL
+            ORDER BY rowid LIMIT 100;
+            """);
+        using var reader = select.ExecuteReader();
+        var list = new List<CancellationAuditDto>();
+        while (reader.Read())
+            list.Add(JsonSerializer.Deserialize<CancellationAuditDto>(reader.GetString(0), JsonOptions)!);
+        return list;
+    }
+
+    internal void MarkCancellationSynced(Guid id)
+    {
+        using var connection = Open();
+        using var update = Command(connection, null, """
+            UPDATE cancellations
+            SET cloud_sent_at = $now, sync_error_code = NULL, sync_error_message = NULL, sync_failed_at = NULL
+            WHERE id = $id;
+            """, ("$now", UnixNow()), ("$id", id.ToString()));
+        update.ExecuteNonQuery();
+    }
+
+    internal void MarkCancellationSyncIssue(Guid id, int errorCode, string errorMessage)
+    {
+        using var connection = Open();
+        using var update = Command(connection, null, """
+            UPDATE cancellations
+            SET sync_error_code = $code, sync_error_message = $message, sync_failed_at = $now
+            WHERE id = $id AND cloud_sent_at IS NULL;
+            """, ("$code", errorCode), ("$message", errorMessage), ("$now", UnixNow()), ("$id", id.ToString()));
+        update.ExecuteNonQuery();
     }
 
     internal void ReplaceCatalog(IReadOnlyList<ProductDto> products)
@@ -625,8 +827,11 @@ internal sealed class PosStore(PosOptions options) : IDisposable
     internal int CountSyncIssues()
     {
         using var connection = Open();
-        using var count = Command(connection, null,
-            "SELECT COUNT(*) FROM sales WHERE cloud_sent_at IS NULL AND sync_failed_at IS NOT NULL;");
+        using var count = Command(connection, null, """
+            SELECT
+                (SELECT COUNT(*) FROM sales WHERE cloud_sent_at IS NULL AND sync_failed_at IS NOT NULL) +
+                (SELECT COUNT(*) FROM cancellations WHERE cloud_sent_at IS NULL AND sync_failed_at IS NOT NULL);
+            """);
         return Convert.ToInt32(count.ExecuteScalar());
     }
 
@@ -961,6 +1166,36 @@ internal sealed class PosStore(PosOptions options) : IDisposable
     {
         using var clear = Command(connection, transaction, "DELETE FROM table_orders WHERE table_id = $table;", ("$table", tableId));
         clear.ExecuteNonQuery();
+    }
+
+    private static string ValidateCancelReason(string? rawReason)
+    {
+        var reason = rawReason?.Trim() ?? "";
+        if (reason.Length is < 2 or > 200 || reason.Any(char.IsControl))
+            throw new PosException(400, "Ləğv səbəbi 2–200 simvol arasında olmalıdır.");
+        return reason;
+    }
+
+    private static CancellationAuditDto? ReadExistingCancellation(
+        SqliteConnection connection, SqliteTransaction transaction, string id)
+    {
+        using var lookup = Command(connection, transaction, "SELECT body FROM cancellations WHERE id = $id;", ("$id", id));
+        return lookup.ExecuteScalar() is string body
+            ? JsonSerializer.Deserialize<CancellationAuditDto>(body, JsonOptions)
+            : null;
+    }
+
+    private static void InsertCancellation(SqliteConnection connection, SqliteTransaction transaction, CancellationAuditDto audit)
+    {
+        using var insert = Command(connection, transaction, """
+            INSERT INTO cancellations (id, table_id, cancelled_at, body)
+            VALUES ($id, $table, $at, $body);
+            """,
+            ("$id", audit.Id.ToString()),
+            ("$table", audit.TableId),
+            ("$at", audit.CancelledAt.ToUnixTimeMilliseconds()),
+            ("$body", JsonSerializer.Serialize(audit, JsonOptions)));
+        insert.ExecuteNonQuery();
     }
 
     private static string HashToken(string token) =>

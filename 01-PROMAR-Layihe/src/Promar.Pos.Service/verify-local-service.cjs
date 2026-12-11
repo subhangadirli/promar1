@@ -26,17 +26,32 @@ function hashSecret(secret, iterations = 50_000) {
 }
 
 const waiterRoleId = randomUUID();
+const managerRoleId = randomUUID();
 const staffSnapshot = {
-  roles: [{ id: waiterRoleId, name: 'Ofisiant', permissions: ['pos.hall', 'pos.order'] }],
-  users: [{
-    userId: randomUUID(),
-    employeeId: randomUUID(),
-    employeeName: 'Leyla Həsənova',
-    roleId: waiterRoleId,
-    roleName: 'Ofisiant',
-    pinHash: hashSecret('1234'),
-    active: true
-  }]
+  roles: [
+    { id: waiterRoleId, name: 'Ofisiant', permissions: ['pos.hall', 'pos.order'] },
+    { id: managerRoleId, name: 'Menecer', permissions: ['pos.hall', 'pos.order', 'pos.cancel_sent_item', 'pos.approve_cancel'] }
+  ],
+  users: [
+    {
+      userId: randomUUID(),
+      employeeId: randomUUID(),
+      employeeName: 'Leyla Həsənova',
+      roleId: waiterRoleId,
+      roleName: 'Ofisiant',
+      pinHash: hashSecret('1234'),
+      active: true
+    },
+    {
+      userId: randomUUID(),
+      employeeId: randomUUID(),
+      employeeName: 'Rauf Menecer',
+      roleId: managerRoleId,
+      roleName: 'Menecer',
+      pinHash: hashSecret('9876'),
+      active: true
+    }
+  ]
 };
 
 function listen(server) {
@@ -84,6 +99,7 @@ async function main() {
   const kitchenReceipts = [];
   const billReceipts = [];
   const sales = new Map();
+  const cancellations = new Map();
   const rejectedSaleIds = new Set();
   let cloudOnline = true;
   const kitchen = capturePrinter(kitchenReceipts);
@@ -114,6 +130,14 @@ async function main() {
         return;
       }
       sales.set(sale.id, sale);
+      response.writeHead(201).end();
+      return;
+    }
+    if (request.method === 'POST' && request.url === '/api/cancellations') {
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const audit = JSON.parse(Buffer.concat(chunks).toString());
+      cancellations.set(audit.id, audit);
       response.writeHead(201).end();
       return;
     }
@@ -179,12 +203,12 @@ async function main() {
     assert.equal((await fetch(`${serviceUrl}/api/catalog`, { headers: { 'X-Promar-Key': 'short' } })).status, 401);
     const initialSync = await post('/api/sync');
     assert.equal(initialSync.products, 5);
-    assert.equal(initialSync.staff, 1);
+    assert.equal(initialSync.staff, 2);
     assert.equal((await api('/api/catalog')).length, 5);
-    assert.deepEqual(await api('/api/auth/status'), { staffConfigured: true, activeStaffCount: 1 });
+    assert.deepEqual(await api('/api/auth/status'), { staffConfigured: true, activeStaffCount: 2 });
     const localStaff = await api('/api/staff');
-    assert.equal(localStaff.length, 1);
-    assert.equal(localStaff[0].employeeName, 'Leyla Həsənova');
+    assert.equal(localStaff.length, 2);
+    assert.equal(localStaff.some(u => u.employeeName === 'Leyla Həsənova'), true);
     assert.equal('pinHash' in localStaff[0], false);
 
     // Order mutations require waiter PIN session once staff is synced.
@@ -325,6 +349,55 @@ async function main() {
     assert.equal(recoveredSync.syncIssues, 0);
     assert.ok(sales.has(badSaleId));
     assert.equal((await api('/api/sales/sync-issues')).length, 0);
+
+    // P2-4: Sent-item cancellation authorization, manager PIN override, kitchen cancellation slip, and audit sync.
+    await post('/api/orders/7/items', { productId: products[0].id, delta: 2 });
+    await post('/api/orders/7/items', { productId: products[1].id, delta: 1 });
+    await post('/api/orders/7/kitchen');
+    await eventually(() => kitchenReceipts.length === 4, 'table 7 kitchen slip');
+
+    // Waiter without pos.cancel_sent_item must get 403 without manager PIN or with wrong/unprivileged PIN.
+    await post(`/api/orders/7/items/${products[0].id}/cancel`, { quantity: 1, reason: 'Müştəri imtina etdi' }, 403);
+    await post(`/api/orders/7/items/${products[0].id}/cancel`, { quantity: 1, reason: 'Müştəri imtina etdi', managerPin: '1234' }, 403);
+    await post(`/api/orders/7/items/${products[0].id}/cancel`, { quantity: 1, reason: 'Müştəri imtina etdi', managerPin: '0000' }, 403);
+    await post(`/api/orders/7/items/${products[0].id}/cancel`, { quantity: 1, reason: '', managerPin: '9876' }, 400);
+
+    // Valid manager PIN (9876) approves sent-item cancellation, emits kitchen cancellation slip and records audit.
+    const itemCancelOp = randomUUID();
+    const itemCancel = await post(`/api/orders/7/items/${products[0].id}/cancel`, {
+      quantity: 1, reason: 'Müştəri imtina etdi', managerPin: '9876', operationId: itemCancelOp
+    });
+    assert.equal(itemCancel.audit.id, itemCancelOp);
+    assert.equal(itemCancel.audit.actorName, 'Leyla Həsənova');
+    assert.equal(itemCancel.audit.approverName, 'Rauf Menecer');
+    assert.equal(itemCancel.audit.totalAmount, 1.10);
+    assert.equal(itemCancel.kitchenPrint.status, 'queued');
+    assert.equal(itemCancel.order.lines.find(l => l.productId === products[0].id).quantity, 1);
+    assert.equal(itemCancel.order.lines.find(l => l.productId === products[0].id).sentQuantity, 1);
+    await eventually(() => kitchenReceipts.length === 5, 'kitchen cancellation slip printed');
+    const cancelSlip = kitchenReceipts[4].toString('ascii');
+    assert.match(cancelSlip, /Metbex legvi/i);
+    assert.match(cancelSlip, /Tesdiq: Rauf Menecer/);
+    assert.match(cancelSlip, /Sebeb: Musteri imtina etdi/);
+    assert.match(cancelSlip, /A +-1 eded/);
+
+    // Authorized manager logs in and cancels remaining order without needing separate managerPin.
+    const managerPinLogin = await api('/api/auth/pin', { method: 'POST', body: { pin: '9876' } });
+    const orderCancel = await api('/api/orders/7/cancel-order', {
+      method: 'POST', session: managerPinLogin.token, body: { reason: 'Masa dəyişdi' }
+    });
+    assert.equal(orderCancel.audit.kind, 'order');
+    assert.equal(orderCancel.audit.approverUserId, null);
+    assert.equal(orderCancel.order.lines.length, 0);
+    await eventually(() => kitchenReceipts.length === 6, 'whole-order cancellation slip printed');
+    assert.match(kitchenReceipts[5].toString('ascii'), /Sifaris legvi/i);
+
+    const localCancels = await api('/api/cancellations');
+    assert.equal(localCancels.length, 2);
+    const cancelSync = await post('/api/sync');
+    assert.equal(cancelSync.status, 'synced');
+    assert.equal(cancelSync.cancellationsForwarded, 2);
+    assert.equal(cancellations.size, 2);
 
     // PIN rate limiter must block after 6 consecutive wrong attempts (429).
     for (let i = 0; i < 6; i++) {

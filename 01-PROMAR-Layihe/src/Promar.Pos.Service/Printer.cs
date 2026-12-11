@@ -19,6 +19,21 @@ internal static class EscPosReceipt
         return Wrap(text);
     }
 
+    public static byte[] KitchenCancellation(
+        Guid id, string table, IReadOnlyList<PrintItemDto> items, string reason,
+        string actorName, string? approverName, bool wholeOrder)
+    {
+        var text = Header(id, table, wholeOrder ? "Sifariş ləğvi" : "Mətbəx ləğvi", actorName);
+        if (!string.IsNullOrWhiteSpace(approverName))
+            text.Append("Tesdiq: ").AppendLine(ToAscii(approverName));
+        text.Append("Sebeb: ").AppendLine(ToAscii(reason));
+        text.Append('-', Columns).Append('\n');
+        foreach (var item in items)
+            AddLine(text, item.Name, $"-{item.Quantity} eded");
+
+        return Wrap(text);
+    }
+
     public static byte[] Bill(Guid id, string table, OrderDto order, string? waiterName = null)
     {
         var text = Header(id, table, "Müştəri hesabı", waiterName ?? order.WaiterName);

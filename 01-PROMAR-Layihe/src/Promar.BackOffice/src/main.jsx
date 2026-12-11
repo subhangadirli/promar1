@@ -48,6 +48,11 @@ const ROUTES = {
     group: null,
     canView: user => hasPermission(user, "bo.report-sales")
   },
+  cancellations: {
+    label: "Ləğv tarixçəsi",
+    group: null,
+    canView: user => hasAnyPermission(user, ["bo.report-sales", "pos.cancel-history"])
+  },
   employees: {
     label: "İşçilər",
     group: "Personal",
@@ -65,7 +70,7 @@ const ROUTES = {
   }
 };
 
-const ROUTE_ORDER = ["products", "sales", "employees", "users", "roles"];
+const ROUTE_ORDER = ["products", "sales", "cancellations", "employees", "users", "roles"];
 
 function parseHashRoute(hash) {
   const clean = String(hash ?? "").replace(/^#/, "").trim();
@@ -461,6 +466,144 @@ function Sales({ currentUser, fallbackNav }) {
   );
 }
 
+function Cancellations({ currentUser, fallbackNav }) {
+  const canView = ROUTES.cancellations.canView(currentUser);
+  const { items, loading, error, errorStatus, reload } = useList("/api/cancellations", canView);
+  const [query, setQuery] = useState("");
+  const [selection, setSelection] = useState("");
+
+  if (!canView || errorStatus === 403) {
+    return (
+      <ForbiddenView
+        message={errorStatus === 403 ? error : "Ləğv tarixçəsinə baxmaq üçün «Hesabat → Satış» və ya «Ləğv tarixçəsi» icazəsi tələb olunur."}
+        roleName={currentUser?.roleName}
+        fallbackRoute={fallbackNav?.route}
+        fallbackLabel={fallbackNav?.label}
+      />
+    );
+  }
+
+  const kindLabel = kind => (kind === "order" ? "Sifariş" : "Məhsul");
+  const audits = [...items]
+    .filter(audit => {
+      const q = localText(query.trim());
+      if (!q) return true;
+      const itemNames = (audit.items ?? []).map(line => line.name).join(" ");
+      const text = `${audit.id} ${audit.tableName || `Masa ${audit.tableId}`} ${kindLabel(audit.kind)} ${audit.actorName} ${audit.approverName ?? "Öz səlahiyyəti"} ${audit.reason} ${itemNames}`;
+      return localText(text).includes(q);
+    })
+    .sort((left, right) => Date.parse(right.cancelledAt) - Date.parse(left.cancelledAt));
+  const current = audits.find(audit => audit.id === selection) ?? audits[0];
+  const total = audits.reduce((cents, audit) => cents + Math.round(Number(audit.totalAmount) * 100), 0) / 100;
+
+  return (
+    <section className="workspace" aria-label="Ləğv tarixçəsi">
+      <div className="toolbar">
+        <Search value={query} onChange={setQuery} label="Masa, icraçı, menecer və ya səbəb axtar" />
+        <button className="icon-btn" type="button" onClick={reload} disabled={loading} title="Ləğv tarixçəsini yenilə" aria-label="Ləğv tarixçəsini yenilə">
+          <Icon name="refresh" />
+        </button>
+      </div>
+      <Notice error={error} loading={loading} />
+      <div className="sales-split cancellations-split">
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Tarix / saat</th>
+                <th>Növ</th>
+                <th>Masa</th>
+                <th>İcraçı</th>
+                <th>Təsdiq</th>
+                <th>Səbəb</th>
+                <th className="numeric">Məbləğ · AZN</th>
+              </tr>
+            </thead>
+            <tbody>
+              {audits.map(audit => (
+                <tr
+                  key={audit.id}
+                  tabIndex={0}
+                  data-key={audit.id}
+                  data-selected={current?.id === audit.id}
+                  aria-selected={current?.id === audit.id}
+                  onClick={() => setSelection(audit.id)}
+                  onFocus={() => setSelection(audit.id)}
+                  onKeyDown={event => activateTableRow(event, () => setSelection(audit.id))}
+                >
+                  <td><time dateTime={audit.cancelledAt}>{dateTime.format(new Date(audit.cancelledAt))}</time></td>
+                  <td>
+                    <span className={audit.kind === "order" ? "cancel-kind-tag order" : "cancel-kind-tag item"}>
+                      {kindLabel(audit.kind)}
+                    </span>
+                  </td>
+                  <td>{audit.tableName || `Masa ${audit.tableId}`}</td>
+                  <td>{audit.actorName}</td>
+                  <td className={audit.approverName ? undefined : "muted-cell"}>
+                    {audit.approverName || "Öz səlahiyyəti"}
+                  </td>
+                  <td className="cancel-reason-cell" title={audit.reason}>{audit.reason}</td>
+                  <td className="numeric">{amountText(audit.totalAmount)}</td>
+                </tr>
+              ))}
+              {!audits.length && !loading ? (
+                <tr>
+                  <td colSpan="7" className="empty">{error ? "Siyahı əlçatan deyil." : "Ləğv qeydi tapılmadı."}</td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+        <aside className="sale-detail" aria-label="Ləğv detalı">
+          {current ? (
+            <>
+              <header className="sale-detail-head">
+                <h2>{kindLabel(current.kind)} ləğvi · {current.tableName || `Masa ${current.tableId}`}</h2>
+                <p className="receipt-id" title={current.id}>{current.id}</p>
+                <p>{dateTime.format(new Date(current.cancelledAt))} · İcraçı: {current.actorName}</p>
+                <p>Təsdiq: {current.approverName || "Öz səlahiyyəti"}</p>
+                <p className="cancel-reason-detail">Səbəb: <strong>{current.reason}</strong></p>
+              </header>
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Məhsul</th>
+                      <th className="numeric">Ləğv sayı</th>
+                      <th className="numeric">Mətbəxə gedən</th>
+                      <th className="numeric">Qiymət</th>
+                      <th className="numeric">Məbləğ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(current.items ?? []).map((line, index) => (
+                      <tr key={`${line.productId}-${index}`}>
+                        <td>{line.name}</td>
+                        <td className="numeric">{line.quantity}</td>
+                        <td className="numeric">{line.sentQuantity}</td>
+                        <td className="numeric">{amountText(line.unitPrice)}</td>
+                        <td className="numeric">{amountText(line.unitPrice * line.quantity)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <footer className="sale-total cancel-total">
+                <span>Ləğv məbləği</span>
+                <strong>{moneyText(current.totalAmount)}</strong>
+              </footer>
+            </>
+          ) : null}
+        </aside>
+      </div>
+      <footer className="status-strip">
+        <span>{audits.length} ləğv qeydi</span>
+        <strong>{moneyText(total)}</strong>
+      </footer>
+    </section>
+  );
+}
+
 function App() {
   const [authState, setAuthState] = useState("booting");
   const [bootError, setBootError] = useState("");
@@ -593,10 +736,11 @@ function App() {
 
   const canProducts = ROUTES.products.canView(user);
   const canSales = ROUTES.sales.canView(user);
+  const canCancellations = ROUTES.cancellations.canView(user);
   const allowedPersonalRoutes = PERSONAL_ROUTES.filter(key => ROUTES[key].canView(user));
   const hasAnyPersonal = allowedPersonalRoutes.length > 0;
   const isPersonalActive = PERSONAL_ROUTES.includes(route);
-  const hasAnyNav = canProducts || canSales || hasAnyPersonal;
+  const hasAnyNav = canProducts || canSales || canCancellations || hasAnyPersonal;
 
   function handlePersonalClick() {
     const target = allowedPersonalRoutes[0];
@@ -684,6 +828,19 @@ function App() {
           </a>
         ) : null}
 
+        {canCancellations ? (
+          <a
+            className="nav-link"
+            href="#cancellations"
+            aria-label="Ləğv tarixçəsi"
+            aria-current={route === "cancellations" ? "page" : undefined}
+            title="Ləğv tarixçəsi"
+          >
+            <Icon name="cancel" />
+            <span>Ləğv tarixçəsi</span>
+          </a>
+        ) : null}
+
         {hasAnyPersonal ? (
           <div className="nav-section">
             <button
@@ -723,6 +880,8 @@ function App() {
       <main>
         {route === "sales" ? (
           <Sales currentUser={user} fallbackNav={fallbackNav} />
+        ) : route === "cancellations" ? (
+          <Cancellations currentUser={user} fallbackNav={fallbackNav} />
         ) : route === "employees" ? (
           <EmployeesView currentUser={user} onSessionChange={refreshMe} fallbackNav={fallbackNav} />
         ) : route === "users" ? (

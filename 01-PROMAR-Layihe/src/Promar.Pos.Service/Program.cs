@@ -126,6 +126,19 @@ api.MapPost("/orders/{tableId:int}/checkout", (int tableId, CheckoutRequest requ
     var actor = ResolveActor(http, store, requireIfStaffConfigured: true);
     return store.Checkout(tableId, request, actor);
 });
+api.MapPost("/orders/{tableId:int}/items/{productId:guid}/cancel",
+    (int tableId, Guid productId, CancelItemRequest request, HttpContext http, PosStore store, PinRateLimiter limiter, PrinterTransport printer) =>
+    {
+        var (actor, approver) = AuthorizeCancellation(http, store, limiter, request.ManagerPin);
+        return store.CancelItem(tableId, productId, request, actor, approver, printer.KitchenConfigured);
+    });
+api.MapPost("/orders/{tableId:int}/cancel-order",
+    (int tableId, CancelOrderRequest request, HttpContext http, PosStore store, PinRateLimiter limiter, PrinterTransport printer) =>
+    {
+        var (actor, approver) = AuthorizeCancellation(http, store, limiter, request.ManagerPin);
+        return store.CancelOrder(tableId, request, actor, approver, printer.KitchenConfigured);
+    });
+api.MapGet("/cancellations", (PosStore store) => store.ReadCancellations());
 api.MapGet("/print-jobs", (PosStore store) => store.ReadPrintJobs());
 api.MapPost("/print-jobs/{id:guid}/retry", (Guid id, PosStore store, PrinterTransport printer) => store.RetryPrint(id, printer.IsConfigured));
 api.MapPost("/print-jobs/{id:guid}/reprint", (Guid id, ReprintRequest request, PosStore store, PrinterTransport printer) => store.ReprintUncertain(id, request, printer.IsConfigured));
@@ -167,6 +180,48 @@ static PosStaffMemberDto? ResolveActor(HttpContext http, PosStore store, bool re
         throw new PosException(StatusCodes.Status401Unauthorized, "Bu əməliyyat üçün ofisiant PIN girişi tələb olunur.");
 
     return null;
+}
+
+static (PosStaffMemberDto Actor, PosStaffMemberDto? Approver) AuthorizeCancellation(
+    HttpContext http, PosStore store, PinRateLimiter limiter, string? managerPin)
+{
+    var actor = ResolveActor(http, store, requireIfStaffConfigured: true);
+    if (actor is null)
+        throw new PosException(StatusCodes.Status401Unauthorized, "Ləğv əməliyyatı üçün əvvəl ofisiant PIN girişi tələb olunur.");
+
+    if (Array.IndexOf(actor.Permissions, PermissionKeys.PosCancelSentItem) >= 0)
+        return (actor, null);
+
+    var pin = managerPin?.Trim();
+    if (string.IsNullOrEmpty(pin))
+    {
+        throw new PosException(StatusCodes.Status403Forbidden,
+            "Göndərilmiş məhsulu ləğv etmək üçün hüququnuz yoxdur. Menecer PIN təsdiqi tələb olunur.");
+    }
+
+    const string managerBucket = "pos-manager-pin";
+    if (limiter.IsBlocked(managerBucket, out var retryAfter))
+    {
+        http.Response.Headers.RetryAfter = retryAfter.ToString();
+        throw new PosException(StatusCodes.Status429TooManyRequests,
+            $"Çoxsaylı yanlış menecer PIN cəhdi. {retryAfter} saniyə sonra yenidən yoxlayın.");
+    }
+
+    var approver = store.VerifyPinStaff(pin);
+    if (approver is null)
+    {
+        limiter.RecordFailure(managerBucket);
+        throw new PosException(StatusCodes.Status403Forbidden, "Menecer PIN kodu yanlışdır.");
+    }
+
+    if (Array.IndexOf(approver.Permissions, PermissionKeys.PosApproveCancel) < 0)
+    {
+        limiter.RecordFailure(managerBucket);
+        throw new PosException(StatusCodes.Status403Forbidden, "Bu PIN kodun ləğv təsdiqi səlahiyyəti yoxdur.");
+    }
+
+    limiter.Reset(managerBucket);
+    return (actor, approver);
 }
 
 static bool MatchesKey(string? supplied, string expected)
