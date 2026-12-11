@@ -1,10 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { clearAuthToken, request, setUnauthorizedHandler } from "./api";
 import { AuthBootView, LoginView, SetupView } from "./auth";
+import {
+  CatalogView,
+  PRODUCT_VIEW_PERMS,
+  TYPE_ROUTES,
+  getAvailableTypeRoutes,
+  useCatalogData
+} from "./catalog";
 import { EmployeesView, RolesView, UsersView } from "./personal";
 import {
-  Dialog,
   ForbiddenView,
   Icon,
   Notice,
@@ -34,14 +40,30 @@ const moneyText = amount => `${amountText(amount)} AZN`;
 const paymentText = method => ({ cash: "Nağd", card: "Kart" })[method] ?? method;
 const saleNumber = sale => sale.id;
 
-const PRODUCT_VIEW_PERMS = ["bo.products", "bo.ready", "bo.production", "bo.raw"];
+const PRODUCT_TYPE_ROUTES = TYPE_ROUTES.map(item => item.route);
+const CATALOG_ROUTES = ["products", ...PRODUCT_TYPE_ROUTES];
 const PERSONAL_ROUTES = ["employees", "users", "roles"];
 
 const ROUTES = {
   products: {
-    label: "Məhsullar",
+    label: "Menyu və məhsullar",
     group: null,
     canView: user => hasAnyPermission(user, PRODUCT_VIEW_PERMS)
+  },
+  ready: {
+    label: "Hazır məhsul",
+    group: "Menyu və məhsullar",
+    canView: user => hasAnyPermission(user, ["bo.products", "bo.ready"])
+  },
+  production: {
+    label: "İstehsal",
+    group: "Menyu və məhsullar",
+    canView: user => hasAnyPermission(user, ["bo.products", "bo.production"])
+  },
+  raw: {
+    label: "Xammal",
+    group: "Menyu və məhsullar",
+    canView: user => hasAnyPermission(user, ["bo.products", "bo.raw"])
   },
   sales: {
     label: "Satışlar",
@@ -75,275 +97,12 @@ const ROUTE_ORDER = ["products", "sales", "cancellations", "employees", "users",
 function parseHashRoute(hash) {
   const clean = String(hash ?? "").replace(/^#/, "").trim();
   if (clean === "personal") return "employees";
+  if (clean === "menu") return "products";
   return Object.hasOwn(ROUTES, clean) ? clean : null;
 }
 
 function firstAllowedRoute(user) {
   return ROUTE_ORDER.find(route => ROUTES[route].canView(user)) ?? null;
-}
-
-function ProductForm({ product, categories, close, saved }) {
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const pending = useRef(false);
-
-  async function submit(event) {
-    event.preventDefault();
-    if (pending.current) return;
-    const form = new FormData(event.currentTarget);
-    const name = String(form.get("name") ?? "").trim();
-    const category = String(form.get("category") ?? "").trim();
-    const value = String(form.get("price") ?? "").trim().replace(",", ".");
-    const price = Number(value);
-    if (!name || !category || !/^\d+(?:\.\d{1,2})?$/.test(value) || !Number.isFinite(price) || price > 999_999_999.99) {
-      setError("Adı, qrupu və iki onluq rəqəmə qədər satış qiymətini daxil edin.");
-      return;
-    }
-    const data = { name, category, price, sendToKitchen: form.has("sendToKitchen"), active: form.has("active") };
-    pending.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      await request(
-        product ? `/api/products/${encodeURIComponent(product.id)}` : "/api/products",
-        { method: product ? "PUT" : "POST", data }
-      );
-      saved(data);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      pending.current = false;
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Dialog title={product ? "Məhsul kartı" : "Yeni məhsul"} close={close} busy={busy}>
-      <form onSubmit={submit}>
-        <fieldset disabled={busy} className="form-fields">
-          <label className="wide">
-            <span>Məhsul adı <em className="req">*</em></span>
-            <input name="name" defaultValue={product?.name} required maxLength={140} autoFocus />
-          </label>
-          <label>
-            <span>Qrup <em className="req">*</em></span>
-            <input name="category" list="catalog-groups" defaultValue={product?.category} required maxLength={100} />
-          </label>
-          <datalist id="catalog-groups">
-            {categories.map(category => <option value={category} key={category} />)}
-          </datalist>
-          <label>
-            <span>Satış qiyməti · AZN <em className="req">*</em></span>
-            <input name="price" inputMode="decimal" defaultValue={product ? String(product.price).replace(".", ",") : ""} required />
-          </label>
-          <label className="checkbox">
-            <input type="checkbox" name="sendToKitchen" defaultChecked={product?.sendToKitchen} /> Mətbəxə göndər
-          </label>
-          <label className="checkbox">
-            <input type="checkbox" name="active" defaultChecked={product?.active ?? true} /> Aktiv
-          </label>
-        </fieldset>
-        <Notice error={error} />
-        <footer className="dialog-footer">
-          <button type="button" onClick={close} disabled={busy}>İmtina</button>
-          <button className="primary" type="submit" disabled={busy}>{busy ? "Saxlanılır…" : "Yadda saxla"}</button>
-        </footer>
-      </form>
-    </Dialog>
-  );
-}
-
-function Catalog({ currentUser, fallbackNav }) {
-  const canView = ROUTES.products.canView(currentUser);
-  const canEdit = hasPermission(currentUser, "bo.products");
-  const { items, loading, error, errorStatus, reload } = useList("/api/catalog", canView);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("");
-  const [folds, setFolds] = useState(new Set());
-  const [selected, setSelected] = useState("");
-  const [form, setForm] = useState(null);
-  const [notice, setNotice] = useState("");
-
-  if (!canView || errorStatus === 403) {
-    return (
-      <ForbiddenView
-        message={errorStatus === 403 ? error : "Məhsul kataloquna baxmaq üçün «Menyu və məhsullar» icazəsi tələb olunur."}
-        roleName={currentUser?.roleName}
-        fallbackRoute={fallbackNav?.route}
-        fallbackLabel={fallbackNav?.label}
-      />
-    );
-  }
-
-  const categories = [...new Set(items.map(product => product.category))];
-  const search = localText(query.trim());
-  const visibleGroups = categories
-    .filter(category => filter === "" || category === filter)
-    .map(category => ({
-      category,
-      products: items.filter(
-        product =>
-          product.category === category &&
-          (!search || localText(category).includes(search) || localText(product.name).includes(search))
-      )
-    }))
-    .filter(group => group.products.length);
-  const visibleCount = visibleGroups.reduce((count, group) => count + group.products.length, 0);
-  const activeProduct = items.find(product => `p:${product.id}` === selected);
-  const activeGroup = selected.startsWith("c:") ? selected.slice(2) : "";
-
-  function toggle(category) {
-    setFolds(previous => {
-      const next = new Set(previous);
-      if (next.has(category)) next.delete(category);
-      else next.add(category);
-      return next;
-    });
-  }
-
-  return (
-    <section className="workspace" aria-label="Məhsullar">
-      <div className="toolbar">
-        {canEdit ? (
-          <button className="primary" type="button" onClick={() => setForm({})}>
-            <Icon name="plus" /> Yeni məhsul
-          </button>
-        ) : null}
-        <Search value={query} onChange={setQuery} label="Məhsul və ya qrup axtar" />
-        <label className="control-select">
-          <span>Qrup</span>
-          <select aria-label="Qrupu süzgəcdən keçir" value={filter} onChange={event => setFilter(event.target.value)}>
-            <option value="">Bütün qruplar</option>
-            {categories.map(category => <option key={category}>{category}</option>)}
-          </select>
-        </label>
-        <button className="icon-btn" type="button" onClick={reload} disabled={loading} title="Kataloqu yenilə" aria-label="Kataloqu yenilə">
-          <Icon name="refresh" />
-        </button>
-      </div>
-      <Notice error={error} loading={loading} notice={notice} />
-      <div className="table-scroll">
-        <table className="catalog" role="treegrid" aria-label="Qruplaşdırılmış məhsul kataloqu">
-          <thead>
-            <tr>
-              <th>Məhsul / qrup</th>
-              <th className="numeric">Qiymət · AZN</th>
-              <th>Mətbəx</th>
-              <th>Status</th>
-              <th className="card-column">Kart</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleGroups.map(({ category, products }) => {
-              const key = `c:${category}`;
-              const open = search !== "" || folds.has(category);
-              return (
-                <GroupRows
-                  key={key}
-                  {...{ category, products, open, selected, setSelected, canEdit }}
-                  toggle={() => toggle(category)}
-                  edit={product => { if (canEdit) setForm({ product }); }}
-                />
-              );
-            })}
-            {!visibleCount && !loading ? (
-              <tr>
-                <td colSpan="5" className="empty">{error ? "Siyahı əlçatan deyil." : "Məhsul tapılmadı."}</td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
-      <footer className="status-strip">
-        <span>{visibleGroups.length} qrup · {visibleCount} məhsul</span>
-        {activeProduct || activeGroup ? <span className="selected-label">{activeProduct?.name ?? activeGroup}</span> : null}
-      </footer>
-      {form && canEdit ? (
-        <ProductForm
-          product={form.product}
-          categories={categories}
-          close={() => setForm(null)}
-          saved={data => {
-            setForm(null);
-            setQuery("");
-            setFilter("");
-            setFolds(previous => new Set([...previous, data.category]));
-            setNotice("Məhsul saxlanıldı.");
-            reload();
-          }}
-        />
-      ) : null}
-    </section>
-  );
-}
-
-function GroupRows({ category, products, open, selected, setSelected, toggle, edit, canEdit }) {
-  const groupKey = `c:${category}`;
-  return (
-    <>
-      <tr
-        className="group-row"
-        tabIndex={0}
-        data-key={groupKey}
-        data-selected={selected === groupKey}
-        aria-expanded={open}
-        aria-level={1}
-        aria-selected={selected === groupKey}
-        onFocus={() => setSelected(groupKey)}
-        onClick={() => setSelected(groupKey)}
-        onDoubleClick={toggle}
-        onKeyDown={event => activateTableRow(event, toggle)}
-      >
-        <td>
-          <span className="group-label">
-            <span className="tree-indicator" aria-hidden="true"><Icon name="chevron" /></span>
-            <Icon name="folder" /><strong>{category}</strong><span className="muted">{products.length}</span>
-          </span>
-        </td>
-        <td colSpan="4" />
-      </tr>
-      {open && products.map(product => {
-        const key = `p:${product.id}`;
-        return (
-          <tr
-            key={product.id}
-            data-key={key}
-            tabIndex={0}
-            data-selected={selected === key}
-            aria-level={2}
-            aria-selected={selected === key}
-            onFocus={() => setSelected(key)}
-            onClick={() => setSelected(key)}
-            onDoubleClick={() => edit(product)}
-            onKeyDown={event => activateTableRow(event, () => edit(product))}
-          >
-            <td className="product-name">{product.name}</td>
-            <td className="numeric">{amountText(product.price)}</td>
-            <td>{product.sendToKitchen ? "Göndərilir" : "—"}</td>
-            <td><span className={product.active ? "tag active" : "tag"}>{product.active ? "Aktiv" : "Passiv"}</span></td>
-            <td className="card-column">
-              {canEdit ? (
-                <button
-                  type="button"
-                  className="ellipsis"
-                  aria-label={`${product.name} kartını aç`}
-                  onClick={event => {
-                    event.stopPropagation();
-                    setSelected(key);
-                    edit(product);
-                  }}
-                >
-                  ···
-                </button>
-              ) : (
-                <span className="muted-cell">—</span>
-              )}
-            </td>
-          </tr>
-        );
-      })}
-    </>
-  );
 }
 
 function Sales({ currentUser, fallbackNav }) {
@@ -613,7 +372,30 @@ function App() {
 
   const [hashRoute, setHashRoute] = useState(() => parseHashRoute(location.hash));
   const [sidebar, setSidebar] = useState(true);
-  const [personalOpen, setPersonalOpen] = useState(() => PERSONAL_ROUTES.includes(parseHashRoute(location.hash)));
+  const [productsOpen, setProductsOpen] = useState(() =>
+    PRODUCT_TYPE_ROUTES.includes(parseHashRoute(location.hash))
+  );
+  const [personalOpen, setPersonalOpen] = useState(() =>
+    PERSONAL_ROUTES.includes(parseHashRoute(location.hash))
+  );
+
+  const canProducts = Boolean(authState === "authenticated" && user && ROUTES.products.canView(user));
+  const catalogData = useCatalogData(canProducts);
+  const availableTypeRoutes = useMemo(
+    () => (canProducts ? getAvailableTypeRoutes(catalogData.products, user) : []),
+    [canProducts, catalogData.products, user]
+  );
+  const hasProductChildren = availableTypeRoutes.length > 1;
+
+  const navigateRoute = useCallback((target, replace = false) => {
+    const nextHash = `#${target}`;
+    if (replace) {
+      history.replaceState(null, "", `${location.pathname}${location.search}${nextHash}`);
+    } else if (location.hash !== nextHash) {
+      location.hash = nextHash;
+    }
+    setHashRoute(target);
+  }, []);
 
   const checkSession = useCallback(async () => {
     setAuthState("booting");
@@ -665,10 +447,27 @@ function App() {
       if (PERSONAL_ROUTES.includes(parsed)) {
         setPersonalOpen(true);
       }
+      if (PRODUCT_TYPE_ROUTES.includes(parsed)) {
+        setProductsOpen(true);
+      }
     };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
+
+  // Auto-collapse submenu & fall back to #products when a product type ceases to be available
+  useEffect(() => {
+    if (!hasProductChildren) {
+      setProductsOpen(false);
+    }
+    if (!canProducts || !catalogData.loaded) return;
+    if (hashRoute && PRODUCT_TYPE_ROUTES.includes(hashRoute)) {
+      const stillValid = hasProductChildren && availableTypeRoutes.some(r => r.route === hashRoute);
+      if (!stillValid) {
+        navigateRoute("products", true);
+      }
+    }
+  }, [availableTypeRoutes, canProducts, catalogData.loaded, hasProductChildren, hashRoute, navigateRoute]);
 
   const refreshMe = useCallback(async () => {
     try {
@@ -734,51 +533,75 @@ function App() {
     ? { route: fallbackRoute, label: ROUTES[fallbackRoute].label }
     : null;
 
-  const canProducts = ROUTES.products.canView(user);
   const canSales = ROUTES.sales.canView(user);
   const canCancellations = ROUTES.cancellations.canView(user);
   const allowedPersonalRoutes = PERSONAL_ROUTES.filter(key => ROUTES[key].canView(user));
   const hasAnyPersonal = allowedPersonalRoutes.length > 0;
+  const isCatalogActive = CATALOG_ROUTES.includes(route);
   const isPersonalActive = PERSONAL_ROUTES.includes(route);
   const hasAnyNav = canProducts || canSales || canCancellations || hasAnyPersonal;
+
+  function handleProductsClick() {
+    if (!sidebar) {
+      navigateRoute("products");
+      return;
+    }
+    if (!hasProductChildren) {
+      if (route !== "products") navigateRoute("products");
+      return;
+    }
+    if (!isCatalogActive) {
+      setProductsOpen(true);
+      navigateRoute("products");
+      return;
+    }
+    const nextOpen = !productsOpen;
+    setProductsOpen(nextOpen);
+    if (!nextOpen && route !== "products") {
+      navigateRoute("products");
+    }
+  }
 
   function handlePersonalClick() {
     const target = allowedPersonalRoutes[0];
     if (!target) return;
     if (!sidebar) {
       setPersonalOpen(true);
-      location.hash = `#${target}`;
+      navigateRoute(target);
       return;
     }
     if (!isPersonalActive) {
       setPersonalOpen(true);
-      location.hash = `#${target}`;
+      navigateRoute(target);
       return;
     }
     setPersonalOpen(value => !value);
   }
 
   return (
-    <div className="shell" data-sidebar={sidebar}>
+    <div className="shell workspace-shell" data-sidebar={sidebar} data-sidebar-open={String(sidebar)}>
       <header className="topbar">
-        <button
-          className="brand"
-          type="button"
-          aria-expanded={sidebar}
-          aria-controls="sidebar"
-          aria-label={sidebar ? "Yan menyunu yığ" : "Yan menyunu aç"}
-          onClick={() => setSidebar(value => !value)}
-        >
-          <img alt="PROMAR" src={sidebar ? "/promar-on.png" : "/promar-off.png"} />
-        </button>
+        <div className="brand-header-cell">
+          <button
+            id="sidebar-toggle"
+            className="brand sidebar-toggle"
+            type="button"
+            aria-expanded={sidebar}
+            aria-controls="sidebar"
+            aria-label={sidebar ? "Yan menyunu yığ" : "Yan menyunu genişləndir"}
+            title={sidebar ? "Yan menyunu yığ" : "Yan menyunu genişləndir"}
+            onClick={() => setSidebar(value => !value)}
+          >
+            <img className="brand-logo-img" alt="PROMAR" src={sidebar ? "/promar-on.png" : "/promar-off.png"} />
+          </button>
+        </div>
 
-        <h1 className="topbar-title">
-          {routeMeta.group ? (
-            <>
-              <span className="title-crumb">{routeMeta.group}</span>
-              <span className="title-sep" aria-hidden="true">/</span>
-            </>
-          ) : null}
+        <h1 className="topbar-title module-context">
+          <small className="title-crumb">
+            {routeMeta.group && routeMeta.group !== "Menyu və məhsullar"
+              ? `İdarəetmə / ${routeMeta.group} /`
+              : "İdarəetmə /"}
+          </small>
           <span>{routeMeta.label}</span>
         </h1>
 
@@ -803,16 +626,41 @@ function App() {
 
       <nav id="sidebar" aria-label="Əsas menyu">
         {canProducts ? (
-          <a
-            className="nav-link"
-            href="#products"
-            aria-label="Məhsullar"
-            aria-current={route === "products" ? "page" : undefined}
-            title="Məhsullar"
-          >
-            <Icon name="qr" />
-            <span>Məhsullar</span>
-          </a>
+          <div className="nav-section">
+            <button
+              type="button"
+              data-nav-group="products"
+              className={isCatalogActive ? "nav-parent active" : "nav-parent"}
+              aria-label="Menyu və məhsullar"
+              title="Menyu və məhsullar"
+              aria-controls={hasProductChildren ? "products-subnav" : undefined}
+              aria-expanded={hasProductChildren ? sidebar && productsOpen : undefined}
+              aria-current={
+                route === "products" || (!sidebar && isCatalogActive) || (isCatalogActive && !hasProductChildren)
+                  ? "page"
+                  : undefined
+              }
+              onClick={handleProductsClick}
+            >
+              <Icon name="qr" />
+              <span>Menyu və məhsullar</span>
+              {hasProductChildren ? <Icon name="chevron" className="nav-chevron" /> : null}
+            </button>
+            {hasProductChildren ? (
+              <div id="products-subnav" className="nav-children" hidden={!sidebar || !productsOpen}>
+                {availableTypeRoutes.map(item => (
+                  <a
+                    key={item.route}
+                    className="nav-sub-link"
+                    href={`#${item.route}`}
+                    aria-current={route === item.route ? "page" : undefined}
+                  >
+                    {item.type}
+                  </a>
+                ))}
+              </div>
+            ) : null}
+          </div>
         ) : null}
 
         {canSales ? (
@@ -845,6 +693,7 @@ function App() {
           <div className="nav-section">
             <button
               type="button"
+              data-nav-group="personal"
               className={isPersonalActive ? "nav-parent active" : "nav-parent"}
               aria-label="Personal"
               title="Personal"
@@ -877,7 +726,7 @@ function App() {
         ) : null}
       </nav>
 
-      <main>
+      <main className={isCatalogActive ? "main-flush" : undefined}>
         {route === "sales" ? (
           <Sales currentUser={user} fallbackNav={fallbackNav} />
         ) : route === "cancellations" ? (
@@ -889,7 +738,13 @@ function App() {
         ) : route === "roles" ? (
           <RolesView currentUser={user} onSessionChange={refreshMe} fallbackNav={fallbackNav} />
         ) : (
-          <Catalog currentUser={user} fallbackNav={fallbackNav} />
+          <CatalogView
+            currentUser={user}
+            route={route}
+            catalogData={catalogData}
+            fallbackNav={fallbackNav}
+            onNavigateRoute={navigateRoute}
+          />
         )}
       </main>
     </div>

@@ -3,6 +3,7 @@ import { request } from "./api";
 
 export const localText = value => String(value ?? "").toLocaleLowerCase("az-AZ");
 export const formatSerial = number => String(number ?? 0).padStart(5, "0");
+export const formatSerial6 = number => String(number ?? 0).padStart(6, "0");
 
 export const ACCESS_MODES = {
   pos: "POS",
@@ -106,10 +107,56 @@ export function hasAnyPermission(user, keys) {
 
 const iconPaths = {
   plus: <path d="M12 5v14M5 12h14" />,
-  search: <path d="m16 16 4 4M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z" />,
-  chevron: <path d="m9 5 7 7-7 7" />,
-  folder: <path d="M3 6h6l2 2h10v11H3z" />,
-  qr: <path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h3v3M21 14v3m-6 4h6m0-3v3" />,
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="m16 16 5 5" />
+    </>
+  ),
+  chevron: <path d="m9 6 6 6-6 6" />,
+  down: <path d="m6 9 6 6 6-6" />,
+  folder: (
+    <>
+      <path d="M3 6.5h7l2 2h9v11H3V6.5Z" />
+      <path d="M3 6.5V4h6l2 2.5" />
+    </>
+  ),
+  folderOpen: <path d="M3 18V6h7l2 2h9v3M3 18l3-7h17l-3 7H3Z" />,
+  folderPlus: <path d="M3 6h7l2 2h9v12H3V6Zm9 5v6m-3-3h6" />,
+  item: <path d="M7 3h9l3 3v15H7zM16 3v4h3M10 11h6m-6 4h6" />,
+  filter: <path d="M3 4h18l-7 8v6l-4 2v-8L3 4Z" />,
+  check: <path d="m5 12 4 4L19 6" />,
+  grid: (
+    <>
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <rect x="14" y="14" width="7" height="7" rx="1" />
+    </>
+  ),
+  image: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <circle cx="8.5" cy="9" r="1.5" />
+      <path d="m3 17 5-5 4 4 3-3 6 6" />
+    </>
+  ),
+  edit: <path d="M12 20H4v-8M15 4l5 5M5 19l2-6L17 3l4 4-10 10-6 2Z" />,
+  more: (
+    <>
+      <circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none" />
+      <circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none" />
+    </>
+  ),
+  qr: (
+    <>
+      <rect x="3" y="3" width="5" height="5" rx=".8" />
+      <rect x="16" y="3" width="5" height="5" rx=".8" />
+      <rect x="3" y="16" width="5" height="5" rx=".8" />
+      <path d="M12 3v4m-9 5h5m4 0h4v3m-4 6v-5h3m6-5v3h-3m0 4h3v3h-3" />
+    </>
+  ),
   receipt: <path d="m5 3 3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2zM8 9h8m-8 4h8m-8 4h5" />,
   refresh: <path d="M20 10a8 8 0 0 0-14-5L3 8m0-5v5h5m-4 6a8 8 0 0 0 14 5l3-3m0 5v-5h-5" />,
   close: <path d="m6 6 12 12M6 18 18 6" />,

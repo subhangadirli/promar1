@@ -628,6 +628,66 @@ async function main() {
       body: { ...cancelledLine.audit, reason: 'Dəyişdirilmiş səbəb' }
     });
 
+    // 5e. P4-1: Extended product fields (serial, artikul, type, unit, warehouse, printer, photo, recipe), soft-delete & group CRUD/reorder.
+    const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7Z0S8AAAAASUVORK5CYII=';
+    await api(cloudUrl, '/api/products', {
+      method: 'POST', token: adminToken, code: 400,
+      body: { name: 'Bad Photo', category: 'Test', price: 1, sendToKitchen: false, active: true, photo: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' }
+    });
+    const emptyGroup = await api(cloudUrl, '/api/product-groups', {
+      method: 'POST', token: adminToken, code: 201,
+      body: { name: 'P4 Şorbalar', printer: 'kitchen' }
+    });
+    assert.equal(emptyGroup.name, 'P4 Şorbalar');
+    assert.equal(emptyGroup.printer, 'kitchen');
+    assert.equal(emptyGroup.productCount, 0);
+
+    const richProd = await api(cloudUrl, '/api/products', {
+      method: 'POST', token: adminToken, code: 201,
+      body: {
+        name: 'Düşbərə', category: 'P4 Şorbalar', price: 7.50, sendToKitchen: true, active: true,
+        artikul: 'SRB-001', productType: 'İstehsal', unit: 'porsiya', warehouse: 'Mətbəx anbarı',
+        printer: 'kitchen', photo: tinyPng,
+        recipe: [{ name: 'Quzu əti', unit: 'qram', brutto: '120', netto: '100' }]
+      }
+    });
+    assert.ok(richProd.serial >= 4);
+    assert.equal(richProd.artikul, 'SRB-001');
+    assert.equal(richProd.productType, 'İstehsal');
+    assert.equal(richProd.hasPhoto, true);
+    assert.equal(richProd.photo, tinyPng);
+    assert.equal(richProd.recipe.length, 1);
+
+    // /api/catalog omits base64 photo by default (keeps POS sync lightweight), while /api/products/{id} returns full photo.
+    const catalogSlim = await api(cloudUrl, '/api/catalog', { token: adminToken });
+    const slimRich = catalogSlim.find(p => p.id === richProd.id);
+    assert.equal(slimRich.hasPhoto, true);
+    assert.equal(slimRich.photo, null);
+    const fullRich = await api(cloudUrl, `/api/products/${richProd.id}`, { token: adminToken });
+    assert.equal(fullRich.photo, tinyPng);
+
+    // Non-empty group cannot be deleted (409), renaming group updates its products atomically, reordering persists.
+    await api(cloudUrl, `/api/product-groups/${emptyGroup.id}`, { method: 'DELETE', token: adminToken, code: 409 });
+    const renamedGroup = await api(cloudUrl, `/api/product-groups/${emptyGroup.id}`, {
+      method: 'PUT', token: adminToken, code: 200,
+      body: { name: 'P4 İsti Şorbalar', printer: 'bar' }
+    });
+    assert.equal(renamedGroup.name, 'P4 İsti Şorbalar');
+    assert.equal(renamedGroup.productCount, 1);
+    assert.equal((await api(cloudUrl, `/api/products/${richProd.id}`, { token: adminToken })).category, 'P4 İsti Şorbalar');
+
+    const groupsBeforeOrder = await api(cloudUrl, '/api/product-groups', { token: adminToken });
+    const reversedIds = [...groupsBeforeOrder].reverse().map(g => g.id);
+    const groupsAfterOrder = await api(cloudUrl, '/api/product-groups/order', {
+      method: 'PUT', token: adminToken, code: 200, body: { ids: reversedIds }
+    });
+    assert.deepEqual(groupsAfterOrder.map(g => g.id), reversedIds);
+
+    // Deleting product tombstones it (serial never reused) and makes group empty so it can now be deleted.
+    await api(cloudUrl, `/api/products/${richProd.id}`, { method: 'DELETE', token: adminToken, code: 204 });
+    await api(cloudUrl, `/api/products/${richProd.id}`, { token: adminToken, code: 404 });
+    await api(cloudUrl, `/api/product-groups/${emptyGroup.id}`, { method: 'DELETE', token: adminToken, code: 204 });
+
     // 6. Restart Cloud API against same PostgreSQL DB to verify schema idempotency & persistence.
     await finishProcess(cloudChild);
     cloudChild = undefined;

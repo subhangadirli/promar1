@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.HttpOverrides;
 using Npgsql;
 using Promar.Cloud.Api;
@@ -121,11 +122,22 @@ access.ProtectSession(api.MapGet("/auth/me", (HttpContext http) =>
     Results.Ok((AuthUserDto)http.Items[PilotAccess.UserItemKey]!)));
 api.MapPost("/auth/logout", Logout);
 
-access.Protect(api.MapGet("/catalog", (PostgresStore store, CancellationToken ct) =>
-    store.GetCatalogAsync(ct)), Access.Admin | Access.Pos,
+access.Protect(api.MapGet("/catalog", (bool? includePhotos, PostgresStore store, CancellationToken ct) =>
+    store.GetCatalogAsync(includePhotos == true, ct)), Access.Admin | Access.Pos,
+    PermissionKeys.BoProducts, PermissionKeys.BoReady, PermissionKeys.BoProduction, PermissionKeys.BoRaw);
+access.Protect(api.MapGet("/products/{id:guid}", GetProduct), Access.Admin,
     PermissionKeys.BoProducts, PermissionKeys.BoReady, PermissionKeys.BoProduction, PermissionKeys.BoRaw);
 access.Protect(api.MapPost("/products", CreateProduct), Access.Admin, PermissionKeys.BoProducts);
 access.Protect(api.MapPut("/products/{id:guid}", UpdateProduct), Access.Admin, PermissionKeys.BoProducts);
+access.Protect(api.MapDelete("/products/{id:guid}", DeleteProduct), Access.Admin, PermissionKeys.BoProducts);
+
+access.Protect(api.MapGet("/product-groups", (PostgresStore store, CancellationToken ct) =>
+    store.GetProductGroupsAsync(ct)), Access.Admin,
+    PermissionKeys.BoProducts, PermissionKeys.BoReady, PermissionKeys.BoProduction, PermissionKeys.BoRaw);
+access.Protect(api.MapPost("/product-groups", CreateProductGroup), Access.Admin, PermissionKeys.BoProducts);
+access.Protect(api.MapPut("/product-groups/order", ReorderProductGroups), Access.Admin, PermissionKeys.BoProducts);
+access.Protect(api.MapPut("/product-groups/{id:guid}", UpdateProductGroup), Access.Admin, PermissionKeys.BoProducts);
+access.Protect(api.MapDelete("/product-groups/{id:guid}", DeleteProductGroup), Access.Admin, PermissionKeys.BoProducts);
 access.Protect(api.MapGet("/sales", GetSales), Access.Admin, PermissionKeys.BoReportSales);
 access.Protect(api.MapPost("/sales", SaveSale), Access.Pos);
 access.Protect(api.MapGet("/cancellations", GetCancellations), Access.Admin, PermissionKeys.BoReportSales, PermissionKeys.PosCancelHistory);
@@ -241,35 +253,227 @@ static async Task<IResult> Logout(HttpContext http, PostgresStore store, Cancell
     return Results.NoContent();
 }
 
-static async Task<IResult> CreateProduct(SaveProductRequest request, PostgresStore store, CancellationToken ct)
+static async Task<IResult> GetProduct(Guid id, PostgresStore store, CancellationToken ct)
 {
-    if (AsProduct(Guid.NewGuid(), request) is not { } product)
-        return Results.BadRequest(new { message = "Məhsulun adı, kateqoriyası və qiyməti düzgün olmalıdır." });
-
-    await store.SaveProductAsync(product, create: true, ct);
-    return Results.Created("/api/catalog", product);
-}
-
-static async Task<IResult> UpdateProduct(Guid id, SaveProductRequest request, PostgresStore store, CancellationToken ct)
-{
-    if (AsProduct(id, request) is not { } product)
-        return Results.BadRequest(new { message = "Məhsulun adı, kateqoriyası və qiyməti düzgün olmalıdır." });
-
-    return await store.SaveProductAsync(product, create: false, ct)
+    var product = await store.GetProductByIdAsync(id, ct);
+    return product is not null
         ? Results.Ok(product)
         : Results.NotFound(new { message = "Məhsul tapılmadı." });
 }
 
-static ProductDto? AsProduct(Guid id, SaveProductRequest request)
+static async Task<IResult> CreateProduct(SaveProductRequest request, PostgresStore store, CancellationToken ct)
 {
+    if (!TryParseProduct(Guid.NewGuid(), request, out var product, out var error))
+        return Results.BadRequest(new { message = error });
+
+    var saved = await store.SaveProductAsync(product!, create: true, updatePhoto: true, ct);
+    return Results.Created($"/api/products/{saved!.Id}", saved);
+}
+
+static async Task<IResult> UpdateProduct(Guid id, SaveProductRequest request, PostgresStore store, CancellationToken ct)
+{
+    if (!TryParseProduct(id, request, out var product, out var error))
+        return Results.BadRequest(new { message = error });
+
+    var saved = await store.SaveProductAsync(product!, create: false, updatePhoto: request.Photo is not null, ct);
+    return saved is not null
+        ? Results.Ok(saved)
+        : Results.NotFound(new { message = "Məhsul tapılmadı." });
+}
+
+static async Task<IResult> DeleteProduct(Guid id, PostgresStore store, CancellationToken ct) =>
+    await store.DeleteProductAsync(id, ct)
+        ? Results.NoContent()
+        : Results.NotFound(new { message = "Məhsul tapılmadı." });
+
+static async Task<IResult> CreateProductGroup(SaveProductGroupRequest request, PostgresStore store, CancellationToken ct)
+{
+    if (!TryParseGroup(request, out var name, out var printer, out var error))
+        return Results.BadRequest(new { message = error });
+
+    var created = await store.CreateProductGroupAsync(name, printer, ct);
+    return Results.Created($"/api/product-groups/{created.Id}", created);
+}
+
+static async Task<IResult> UpdateProductGroup(Guid id, SaveProductGroupRequest request, PostgresStore store, CancellationToken ct)
+{
+    if (!TryParseGroup(request, out var name, out var printer, out var error))
+        return Results.BadRequest(new { message = error });
+
+    var updated = await store.UpdateProductGroupAsync(id, name, printer, ct);
+    return updated is not null
+        ? Results.Ok(updated)
+        : Results.NotFound(new { message = "Qrup tapılmadı." });
+}
+
+static async Task<IResult> ReorderProductGroups(ReorderProductGroupsRequest request, PostgresStore store, CancellationToken ct)
+{
+    if (request.Ids is null || request.Ids.Length > 1000 || request.Ids.Any(id => id == Guid.Empty))
+        return Results.BadRequest(new { message = "Qrup sırası düzgün deyil." });
+
+    var groups = await store.ReorderProductGroupsAsync(request.Ids, ct);
+    return Results.Ok(groups);
+}
+
+static async Task<IResult> DeleteProductGroup(Guid id, PostgresStore store, CancellationToken ct) =>
+    await store.DeleteProductGroupAsync(id, ct)
+        ? Results.NoContent()
+        : Results.NotFound(new { message = "Qrup tapılmadı." });
+
+static bool TryParseGroup(SaveProductGroupRequest request, out string name, out string printer, out string error)
+{
+    name = request.Name?.Trim() ?? "";
+    printer = (request.Printer?.Trim() ?? "").ToLowerInvariant();
+    error = "";
+
+    if (name.Length is < 1 or > 100 || name.Any(char.IsControl))
+    {
+        error = "Qrup adı 1–100 simvol arasında olmalıdır.";
+        return false;
+    }
+
+    if (printer is not ("" or "kitchen" or "bar"))
+    {
+        error = "Qrup printeri düzgün deyil.";
+        return false;
+    }
+
+    return true;
+}
+
+static bool TryParseProduct(Guid id, SaveProductRequest request, out ProductDto? product, out string error)
+{
+    product = null;
+    error = "";
+
     var name = request.Name?.Trim();
     var category = request.Category?.Trim();
     if (name is not { Length: > 0 and <= 140 } || category is not { Length: > 0 and <= 100 } ||
         name.Any(char.IsControl) || category.Any(char.IsControl) || !IsMoney(request.Price))
     {
-        return null;
+        error = "Məhsulun adı, kateqoriyası və qiyməti düzgün olmalıdır.";
+        return false;
     }
-    return new ProductDto(id, name, category, request.Price, request.SendToKitchen, request.Active);
+
+    var artikul = request.Artikul?.Trim() ?? "";
+    if (artikul.Length > 80 || artikul.Any(char.IsControl))
+    {
+        error = "Artikul maksimum 80 simvol ola bilər.";
+        return false;
+    }
+
+    var rawType = request.ProductType?.Trim();
+    if (!string.IsNullOrEmpty(rawType) &&
+        !ProductTypes.All.Contains(rawType, StringComparer.Ordinal) &&
+        !string.Equals(rawType, ProductTypes.LegacyProduction, StringComparison.Ordinal) &&
+        !string.Equals(rawType, ProductTypes.LegacySemiFinished, StringComparison.Ordinal))
+    {
+        error = "Məhsul növü «Hazır məhsul», «İstehsal» və ya «Xammal» olmalıdır.";
+        return false;
+    }
+    var productType = ProductTypes.Normalize(rawType);
+
+    var unit = request.Unit?.Trim() ?? "";
+    if (unit.Length > 40 || unit.Any(char.IsControl))
+    {
+        error = "Ölçü vahidi maksimum 40 simvol ola bilər.";
+        return false;
+    }
+
+    var warehouse = request.Warehouse?.Trim() ?? "";
+    if (warehouse.Length > 80 || warehouse.Any(char.IsControl))
+    {
+        error = "Anbar adı maksimum 80 simvol ola bilər.";
+        return false;
+    }
+
+    var printer = string.IsNullOrWhiteSpace(request.Printer) ? "inherit" : request.Printer.Trim().ToLowerInvariant();
+    if (printer is not ("inherit" or "kitchen" or "bar" or "none"))
+    {
+        error = "Çap printeri seçimi düzgün deyil.";
+        return false;
+    }
+
+    string? photo = null;
+    if (request.Photo is not null)
+    {
+        var trimmedPhoto = request.Photo.Trim();
+        if (trimmedPhoto.Length > 0)
+        {
+            if (trimmedPhoto.Length > 350_000 ||
+                !Regex.IsMatch(trimmedPhoto, @"^data:image/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$"))
+            {
+                error = "Şəkil yalnız JPEG, PNG və ya WebP formatında (maks. 250 KB) ola bilər.";
+                return false;
+            }
+            photo = trimmedPhoto;
+        }
+        else
+        {
+            photo = "";
+        }
+    }
+
+    var recipeList = new List<RecipeIngredientDto>();
+    if (request.Recipe is not null)
+    {
+        if (request.Recipe.Length > 100)
+        {
+            error = "Tərkib maksimum 100 sətirdən ibarət ola bilər.";
+            return false;
+        }
+        foreach (var item in request.Recipe)
+        {
+            if (item is null) continue;
+            var itemName = item.Name?.Trim() ?? "";
+            if (itemName.Length == 0) continue;
+            if (itemName.Length > 100 || itemName.Any(char.IsControl))
+            {
+                error = "Tərkib məhsulunun adı 1–100 simvol olmalıdır.";
+                return false;
+            }
+            var itemUnit = item.Unit?.Trim() ?? "";
+            if (itemUnit.Length > 40 || itemUnit.Any(char.IsControl))
+            {
+                error = "Tərkib ölçü vahidi düzgün deyil.";
+                return false;
+            }
+            var brutto = NormalizeRecipeQty(item.Brutto);
+            var netto = NormalizeRecipeQty(item.Netto);
+            if (brutto is null || netto is null)
+            {
+                error = "Tərkibdə brutto/netto rəqəmi düzgün deyil.";
+                return false;
+            }
+            recipeList.Add(new RecipeIngredientDto(itemName, itemUnit, brutto, netto));
+        }
+    }
+
+    product = new ProductDto(
+        Id: id,
+        Name: name,
+        Category: category,
+        Price: request.Price,
+        SendToKitchen: request.SendToKitchen,
+        Active: request.Active,
+        Serial: 0,
+        Artikul: artikul,
+        ProductType: productType,
+        Unit: unit,
+        Warehouse: warehouse,
+        Printer: printer,
+        Photo: photo,
+        HasPhoto: !string.IsNullOrEmpty(photo),
+        Recipe: recipeList.ToArray());
+    return true;
+}
+
+static string? NormalizeRecipeQty(string? raw)
+{
+    var trimmed = raw?.Trim() ?? "";
+    if (trimmed.Length == 0) return "";
+    if (!Regex.IsMatch(trimmed, @"^\d+(?:[.,]\d{1,4})?$")) return null;
+    return trimmed.Replace('.', ',');
 }
 
 static async Task<IResult> GetSales(DateTimeOffset? from, DateTimeOffset? to, int? limit, int? offset,
