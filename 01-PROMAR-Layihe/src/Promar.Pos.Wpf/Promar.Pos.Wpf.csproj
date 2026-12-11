@@ -8,6 +8,7 @@
     <AssemblyName>Promar.Pos.Wpf</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Promar.Contracts/Promar.Contracts.csproj" />
     <Resource Include="Assets/*.png" />
     <Resource Include="Assets/*.ttf" />
     <None Update="Assets/Inter-OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using Promar.Contracts;
 
 namespace Promar.Pos.Service;
 

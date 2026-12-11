@@ -8,6 +8,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Promar.Contracts;
 
 namespace Promar.Pos.Wpf;
 
@@ -537,7 +538,7 @@ public partial class MainWindow : Window
                 _pendingCheckout = pending;
             }
 
-            Sale sale;
+            SaleDto sale;
             try
             {
                 sale = await _api.CheckoutAsync(pending.TableId, pending.PaymentMethod, pending.OperationId);

@@ -2,6 +2,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
+using Promar.Contracts;
 
 namespace Promar.Pos.Wpf;
 
@@ -24,7 +25,8 @@ internal sealed class PosApi
 
     public void SetAccessKey(string value) => _accessKey = value;
 
-    public Task<Product[]> CatalogAsync() => SendAsync<Product[]>(HttpMethod.Get, "/api/catalog");
+    public async Task<Product[]> CatalogAsync() =>
+        (await SendAsync<ProductDto[]>(HttpMethod.Get, "/api/catalog")).Select(dto => new Product(dto)).ToArray();
     public Task<Table[]> TablesAsync() => SendAsync<Table[]>(HttpMethod.Get, "/api/tables");
     public Task<Order> OrderAsync(int id) => SendAsync<Order>(HttpMethod.Get, $"/api/orders/{id}");
     public Task<Order> ChangeAsync(int id, Guid productId, int delta) =>
@@ -35,8 +37,8 @@ internal sealed class PosApi
     public Task<object> RetryPrintAsync(Guid id) => SendAsync<object>(HttpMethod.Post, $"/api/print-jobs/{id}/retry");
     public Task<object> ReprintUncertainAsync(Guid id) => SendAsync<object>(HttpMethod.Post, $"/api/print-jobs/{id}/reprint", new { confirmed = true });
     public Task<object> ResolvePrintAsync(Guid id) => SendAsync<object>(HttpMethod.Post, $"/api/print-jobs/{id}/resolve");
-    public Task<Sale> CheckoutAsync(int id, string paymentMethod, Guid operationId) =>
-        SendAsync<Sale>(HttpMethod.Post, $"/api/orders/{id}/checkout", new { paymentMethod, operationId });
+    public Task<SaleDto> CheckoutAsync(int id, string paymentMethod, Guid operationId) =>
+        SendAsync<SaleDto>(HttpMethod.Post, $"/api/orders/{id}/checkout", new { paymentMethod, operationId });
     public Task<SyncResult> SyncAsync() => SendAsync<SyncResult>(HttpMethod.Post, "/api/sync");
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body = null)
@@ -71,9 +73,15 @@ internal sealed class PosResponseException(HttpStatusCode status)
     public bool TerminalRejection => status is HttpStatusCode.BadRequest or HttpStatusCode.NotFound or HttpStatusCode.Conflict;
 }
 
-internal sealed record Product(Guid Id, string Name, string Category, decimal Price, bool SendToKitchen, bool Active)
+internal sealed record Product(ProductDto Contract)
 {
-    public string PriceText => PosAmount.Format(Price);
+    public Guid Id => Contract.Id;
+    public string Name => Contract.Name;
+    public string Category => Contract.Category;
+    public decimal Price => Contract.Price;
+    public bool SendToKitchen => Contract.SendToKitchen;
+    public bool Active => Contract.Active;
+    public string PriceText => PosAmount.Format(Contract.Price);
 }
 
 internal sealed record Table(int Id, string Name, decimal Total, int LineCount = 0)
@@ -113,7 +121,6 @@ internal sealed record PrintQueueItem(Guid Id, string Kind, int TableId, DateTim
     public bool CanResolve => Status is "uncertain" or "failed" or "unconfigured";
 }
 internal sealed record SyncResult(string Status);
-internal sealed record Sale(Guid Id, int TableId, decimal Total, string PaymentMethod);
 
 internal static class PosAmount
 {
