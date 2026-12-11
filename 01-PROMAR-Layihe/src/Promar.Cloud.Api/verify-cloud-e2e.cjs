@@ -341,6 +341,24 @@ async function main() {
     assert.equal(salesAfterConflict.length, 3);
     assert.ok(salesAfterConflict.some(s => s.id === healthyId), 'healthy sale must reach PostgreSQL despite earlier 409');
 
+    // 5c. Sales pagination, date filtering, and invalid query validation.
+    const page1 = await api(cloudUrl, '/api/sales?limit=1&offset=0', { key: adminKey });
+    const page2 = await api(cloudUrl, '/api/sales?limit=1&offset=1', { key: adminKey });
+    assert.equal(page1.length, 1);
+    assert.equal(page2.length, 1);
+    assert.notEqual(page1[0].id, page2[0].id);
+
+    const pastIso = encodeURIComponent(new Date(Date.now() - 60_000).toISOString());
+    const futureIso = encodeURIComponent(new Date(Date.now() + 60_000).toISOString());
+    const farFutureIso = encodeURIComponent(new Date(Date.now() + 120_000).toISOString());
+    assert.equal((await api(cloudUrl, `/api/sales?from=${pastIso}&to=${futureIso}`, { key: adminKey })).length, 3);
+    assert.equal((await api(cloudUrl, `/api/sales?from=${futureIso}&to=${farFutureIso}`, { key: adminKey })).length, 0);
+
+    await api(cloudUrl, '/api/sales?limit=0', { key: adminKey, code: 400 });
+    await api(cloudUrl, '/api/sales?limit=1001', { key: adminKey, code: 400 });
+    await api(cloudUrl, '/api/sales?offset=-1', { key: adminKey, code: 400 });
+    await api(cloudUrl, `/api/sales?from=${futureIso}&to=${pastIso}`, { key: adminKey, code: 400 });
+
     // 6. Restart Cloud API against same PostgreSQL DB to verify schema idempotency & persistence.
     await finishProcess(cloudChild);
     cloudChild = undefined;

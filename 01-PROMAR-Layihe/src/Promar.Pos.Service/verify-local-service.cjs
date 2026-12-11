@@ -148,6 +148,7 @@ async function main() {
     const change = (productId, delta, code) => post('/api/orders/1/items', { productId, delta }, code);
     await start();
     assert.equal((await fetch(`${serviceUrl}/api/catalog`)).status, 401);
+    assert.equal((await fetch(`${serviceUrl}/api/catalog`, { headers: { 'X-Promar-Key': 'short' } })).status, 401);
     assert.equal((await post('/api/sync')).products, 5);
     assert.equal((await api('/api/catalog')).length, 5);
 

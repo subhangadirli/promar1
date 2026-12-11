@@ -92,11 +92,33 @@ internal sealed class PostgresStore(NpgsqlDataSource dataSource)
         return await check.ExecuteScalarAsync(ct) is true ? SaleWriteResult.Duplicate : SaleWriteResult.Conflict;
     }
 
-    public async Task<IReadOnlyList<SaleDto>> GetSalesAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<SaleDto>> GetSalesAsync(
+        DateTimeOffset? from, DateTimeOffset? to, int limit, int offset, CancellationToken ct)
     {
-        await using var command = dataSource.CreateCommand("""
-            SELECT payload FROM promar_sales ORDER BY closed_at DESC, id LIMIT 500
-            """);
+        var conditions = new List<string>();
+        var parameters = new List<NpgsqlParameter>();
+        if (from.HasValue)
+        {
+            parameters.Add(new NpgsqlParameter<DateTimeOffset> { TypedValue = from.Value });
+            conditions.Add($"closed_at >= ${parameters.Count}");
+        }
+        if (to.HasValue)
+        {
+            parameters.Add(new NpgsqlParameter<DateTimeOffset> { TypedValue = to.Value });
+            conditions.Add($"closed_at <= ${parameters.Count}");
+        }
+
+        parameters.Add(new NpgsqlParameter<int> { TypedValue = limit });
+        var limitPlaceholder = $"${parameters.Count}";
+        parameters.Add(new NpgsqlParameter<int> { TypedValue = offset });
+        var offsetPlaceholder = $"${parameters.Count}";
+
+        var where = conditions.Count > 0 ? $"WHERE {string.Join(" AND ", conditions)} " : "";
+        await using var command = dataSource.CreateCommand(
+            $"SELECT payload FROM promar_sales {where}ORDER BY closed_at DESC, id LIMIT {limitPlaceholder} OFFSET {offsetPlaceholder}");
+        foreach (var parameter in parameters)
+            command.Parameters.Add(parameter);
+
         await using var reader = await command.ExecuteReaderAsync(ct);
         var items = new List<SaleDto>();
         while (await reader.ReadAsync(ct))

@@ -37,7 +37,7 @@ access.Protect(api.MapGet("/catalog", (PostgresStore store, CancellationToken ct
     store.GetCatalogAsync(ct)), Access.Admin | Access.Pos);
 access.Protect(api.MapPost("/products", CreateProduct), Access.Admin);
 access.Protect(api.MapPut("/products/{id:guid}", UpdateProduct), Access.Admin);
-access.Protect(api.MapGet("/sales", (PostgresStore store, CancellationToken ct) => store.GetSalesAsync(ct)), Access.Admin);
+access.Protect(api.MapGet("/sales", GetSales), Access.Admin);
 access.Protect(api.MapPost("/sales", SaveSale), Access.Pos);
 app.MapFallback("/api/{**path}", () => Results.NotFound());
 
@@ -73,6 +73,18 @@ static ProductDto? AsProduct(Guid id, SaveProductRequest request)
         return null;
     }
     return new ProductDto(id, name, category, request.Price, request.SendToKitchen, request.Active);
+}
+
+static async Task<IResult> GetSales(DateTimeOffset? from, DateTimeOffset? to, int? limit, int? offset,
+    PostgresStore store, CancellationToken ct)
+{
+    var take = limit ?? 500;
+    var skip = offset ?? 0;
+    if (take is < 1 or > 1000 || skip is < 0 or > 1_000_000 || (from.HasValue && to.HasValue && from > to))
+        return Results.BadRequest(new { message = "Satış süzgəci və ya səhifələmə parametrləri düzgün deyil." });
+
+    var sales = await store.GetSalesAsync(from?.ToUniversalTime(), to?.ToUniversalTime(), take, skip, ct);
+    return Results.Ok(sales);
 }
 
 static async Task<IResult> SaveSale(SaleDto sale, PostgresStore store, CancellationToken ct)

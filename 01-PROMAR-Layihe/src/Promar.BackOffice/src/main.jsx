@@ -97,11 +97,12 @@ function ProductForm({ product, categories, close, saved, accessKey }) {
     const name = form.get("name").trim();
     const category = form.get("category").trim();
     const value = form.get("price").trim().replace(",", ".");
-    if (!name || !category || !/^\d+(?:\.\d{1,2})?$/.test(value) || !Number.isFinite(Number(value))) {
+    const price = Number(value);
+    if (!name || !category || !/^\d+(?:\.\d{1,2})?$/.test(value) || !Number.isFinite(price) || price > 999_999_999.99) {
       setError("Adı, qrupu və iki onluq rəqəmə qədər satış qiymətini daxil edin.");
       return;
     }
-    const data = { name, category, price: Number(value), sendToKitchen: form.has("sendToKitchen"), active: form.has("active") };
+    const data = { name, category, price, sendToKitchen: form.has("sendToKitchen"), active: form.has("active") };
     pending.current = true;
     setBusy(true);
     setError("");
@@ -120,7 +121,7 @@ function ProductForm({ product, categories, close, saved, accessKey }) {
   return <Dialog title={product ? "Məhsul kartı" : "Yeni məhsul"} close={close} busy={busy}>
     <form onSubmit={submit}>
       <fieldset disabled={busy} className="form-fields">
-        <label className="wide">Məhsul adı<input name="name" defaultValue={product?.name} required maxLength={160} autoFocus /></label>
+        <label className="wide">Məhsul adı<input name="name" defaultValue={product?.name} required maxLength={140} autoFocus /></label>
         <label>Qrup<input name="category" list="catalog-groups" defaultValue={product?.category} required maxLength={100} /></label>
         <datalist id="catalog-groups">{categories.map(category => <option value={category} key={category} />)}</datalist>
         <label>Satış qiyməti · AZN<input name="price" inputMode="decimal" defaultValue={product ? String(product.price).replace(".", ",") : ""} required /></label>
@@ -259,7 +260,7 @@ function Sales({ accessKey }) {
     return localText(text).includes(localText(query.trim()));
   }).sort((left, right) => Date.parse(right.closedAt) - Date.parse(left.closedAt));
   const current = sales.find(sale => sale.id === selection) ?? sales[0];
-  const total = sales.reduce((amount, sale) => amount + Number(sale.total), 0);
+  const total = sales.reduce((cents, sale) => cents + Math.round(Number(sale.total) * 100), 0) / 100;
 
   return <section className="workspace" aria-label="Satışlar">
     <div className="toolbar">

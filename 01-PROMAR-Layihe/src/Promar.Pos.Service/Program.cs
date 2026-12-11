@@ -10,7 +10,11 @@ if (options.Port is < 1 or > 65535)
 if (options.TableCount is < 1 or > 500)
     throw new InvalidOperationException("Pos:TableCount 1–500 aralığında olmalıdır.");
 
-builder.WebHost.ConfigureKestrel(server => server.Listen(IPAddress.Loopback, options.Port));
+builder.WebHost.ConfigureKestrel(server =>
+{
+    server.Limits.MaxRequestBodySize = 1024 * 1024;
+    server.Listen(IPAddress.Loopback, options.Port);
+});
 if (OperatingSystem.IsWindows())
     builder.Services.AddWindowsService(service => service.ServiceName = "PROMAR POS");
 builder.Services.AddSingleton(options);
@@ -39,8 +43,8 @@ app.Use(async (context, next) =>
 
     if (context.Request.Path != "/api/health" && !string.IsNullOrEmpty(localKey))
     {
-        var suppliedKey = context.Request.Headers["X-Promar-Key"].ToString();
-        if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(localKey), Encoding.UTF8.GetBytes(suppliedKey)))
+        var provided = context.Request.Headers["X-Promar-Key"];
+        if (provided.Count != 1 || !MatchesKey(provided[0], localKey))
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
@@ -75,3 +79,12 @@ api.MapPost("/sales/{id:guid}/retry-sync", (Guid id, PosStore store) => store.Re
 api.MapPost("/sync", (SyncCoordinator coordinator, CancellationToken cancellationToken) => coordinator.RefreshAsync(cancellationToken));
 
 app.Run();
+
+static bool MatchesKey(string? supplied, string expected)
+{
+    if (string.IsNullOrEmpty(supplied) || supplied.Length > 512)
+        return false;
+    var candidateHash = SHA256.HashData(Encoding.UTF8.GetBytes(supplied));
+    var expectedHash = SHA256.HashData(Encoding.UTF8.GetBytes(expected));
+    return CryptographicOperations.FixedTimeEquals(candidateHash, expectedHash);
+}
