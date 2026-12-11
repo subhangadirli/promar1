@@ -48,7 +48,7 @@ Hər hansı proqramçı və ya agent işə başlamazdan əvvəl bu qaydalara əm
    - **Pul dəqiqliyi:** SQLite-da tam ədəd qəpik (`INTEGER`), PostgreSQL-də `numeric(12,2)`, C#-da `decimal` (float qadağandır).
    - **Təhlükəsizlik servis qatındadır:** Səlahiyyət, PIN yoxlaması və ləğv icazəsi UI-da deyil, etibarlı servis qatında (`Pos.Service` / `Cloud.Api`) təsdiqlənməlidir.
    - **Etalonlar toxunulmazdır:** `02-PROMAR-Dizayn/docs/ui/baselines/` daxilindəki dondurulmuş etalon faylları heç vaxt dəyişdirilməməlidir. UI dəyişikliklərində `02-PROMAR-Dizayn/AGENTS.md` qaydaları gözlənilməlidir.
-3. **Atomik commit qaydası:** Hər tapşırıq ID-si üçün ayrıca, təmiz commit at (nümunə: `fix(pos-sync): isolate poison-pill sales with dead-letter status [P1-1]`). Digər yarımçıq faylları qarışdırma.
+3. **Atomik commit və push qaydası:** Hər tapşırıq ID-si üçün ayrıca, təmiz commit at (nümunə: `fix(pos-sync): isolate poison-pill sales with dead-letter status [P1-1]`) və hər commitdən sonra dərhal `origin main`-ə pushla. Digər yarımçıq faylları qarışdırma.
 4. **Bitirmə meyarı (Definition of Done):** Kod yığılır (`0 error`), əlaqəli avtomatik test yazılıb/genişləndirilib `PASS` olur, bu `ROADMAP.md` faylında tapşırığın statusu `DONE` edilir və `İş Jurnalı` bölməsinə commit qeyd olunur.
 
 ### Status İşarələri
