@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private bool _operationsOpen;
     private bool _busy;
     private PendingCheckout? _pendingCheckout;
+    private bool _pendingCheckoutRejected;
     private string _paymentMethod = "cash";
 
     public MainWindow() => InitializeComponent();
@@ -32,10 +33,66 @@ public partial class MainWindow : Window
     {
         await RunAsync(async () =>
         {
-            if (File.Exists(_pendingPath))
-                _pendingCheckout = JsonSerializer.Deserialize<PendingCheckout>(await File.ReadAllTextAsync(_pendingPath));
+            var recoveredNotice = await LoadPendingCheckoutAsync();
             await RefreshHallAsync();
+            if (recoveredNotice is not null)
+                ShowStatus(recoveredNotice, true);
         });
+    }
+
+    private async Task<string?> LoadPendingCheckoutAsync()
+    {
+        if (!File.Exists(_pendingPath))
+            return null;
+
+        try
+        {
+            var loaded = JsonSerializer.Deserialize<PendingCheckout>(await File.ReadAllTextAsync(_pendingPath));
+            if (loaded is { TableId: >= 1, Amount: >= 0 } && loaded.OperationId != Guid.Empty &&
+                loaded.PaymentMethod is ("cash" or "card"))
+            {
+                _pendingCheckout = loaded;
+                _pendingCheckoutRejected = false;
+                return null;
+            }
+        }
+        catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
+        {
+            // Quarantine corrupted pending checkout file below so hall startup is never blocked.
+        }
+
+        QuarantineCorruptPendingFile();
+        _pendingCheckout = null;
+        _pendingCheckoutRejected = false;
+        return "Zədələnmiş gözləyən ödəniş faylı kənara alındı. Masaları yoxlayın.";
+    }
+
+    private void QuarantineCorruptPendingFile()
+    {
+        try
+        {
+            if (!File.Exists(_pendingPath))
+                return;
+            var backup = $"{_pendingPath}.corrupt-{DateTimeOffset.UtcNow:yyyyMMddHHmmss}";
+            File.Move(_pendingPath, backup, overwrite: true);
+        }
+        catch (IOException)
+        {
+            ClearPendingCheckoutFile();
+        }
+    }
+
+    private void ClearPendingCheckoutFile()
+    {
+        try
+        {
+            if (File.Exists(_pendingPath))
+                File.Delete(_pendingPath);
+        }
+        catch (IOException)
+        {
+            // Best-effort cleanup; in-memory state is still cleared by the caller.
+        }
     }
 
     private async Task RefreshHallAsync()
@@ -314,6 +371,7 @@ public partial class MainWindow : Window
     private void OpenCheckout(PendingCheckout? pending = null)
     {
         _paymentMethod = pending?.PaymentMethod ?? "cash";
+        _pendingCheckoutRejected = false;
         CheckoutTotal.Text = PosAmount.Format(pending?.Amount ?? _order?.Total ?? 0);
         CheckoutOverlay.Visibility = Visibility.Visible;
         OrderView.IsEnabled = false;
@@ -338,8 +396,36 @@ public partial class MainWindow : Window
         CashChoice.IsEnabled = CardChoice.IsEnabled = _pendingCheckout is null;
         CheckoutCancel.Content = _pendingCheckout is null ? "İmtina" : "Zala qayıt";
         CheckoutConfirm.Content = _pendingCheckout is null ? "Ödənişi təsdiqlə" : "Nəticəni yenidən yoxla";
+        CheckoutDiscard.Visibility = _pendingCheckout is not null && _pendingCheckoutRejected ? Visibility.Visible : Visibility.Collapsed;
         CheckoutMessage.Text = message;
         CheckoutMessage.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void DiscardPendingCheckout(object sender, RoutedEventArgs e)
+    {
+        if (_pendingCheckout is null || !_pendingCheckoutRejected)
+            return;
+
+        await RunAsync(async () =>
+        {
+            ClearPendingCheckoutFile();
+            _pendingCheckout = null;
+            _pendingCheckoutRejected = false;
+            HideCheckout();
+            if (_table is { } table)
+            {
+                var order = await _api.OrderAsync(table.Id);
+                if (order.Lines.Length == 0)
+                    await ReturnToHallAsync();
+                else
+                    ShowOrder(order);
+            }
+            else
+            {
+                await ReturnToHallAsync();
+            }
+            ShowStatus("Rədd edilmiş gözləyən ödəniş qeydi təmizləndi. Masa vəziyyətini yoxlayın.");
+        });
     }
 
     private async void CloseCheckout(object sender, RoutedEventArgs e)
@@ -381,24 +467,34 @@ public partial class MainWindow : Window
             }
             catch (PosResponseException error) when (error.Rejected && !isRetry)
             {
-                File.Delete(_pendingPath);
+                ClearPendingCheckoutFile();
                 _pendingCheckout = null;
+                _pendingCheckoutRejected = false;
                 ShowCheckoutState(error.Message);
+                return;
+            }
+            catch (PosResponseException error) when (error.TerminalRejection)
+            {
+                _pendingCheckoutRejected = true;
+                ShowCheckoutState($"{error.Message} Masa vəziyyətini yoxladıqdan sonra gözləyən qeydi təmizləyə bilərsiniz.");
                 return;
             }
             catch (PosResponseException error) when (error.Rejected)
             {
+                _pendingCheckoutRejected = false;
                 ShowCheckoutState(error.Message);
                 return;
             }
             catch (Exception error) when (error is HttpRequestException or TaskCanceledException or JsonException or PosResponseException or IOException)
             {
+                _pendingCheckoutRejected = false;
                 ShowCheckoutState("Servis nəticəni təsdiqləmədi. Eyni əməliyyatla yenidən yoxlaya bilərsiniz.");
                 return;
             }
 
-            File.Delete(_pendingPath);
+            ClearPendingCheckoutFile();
             _pendingCheckout = null;
+            _pendingCheckoutRejected = false;
             HideCheckout();
             ShowStatus($"Ödəniş qeydə alındı · {PosAmount.Format(sale.Total)}");
             await ReturnToHallAsync();

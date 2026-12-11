@@ -64,6 +64,7 @@ internal sealed class PosResponseException(HttpStatusCode status)
     })
 {
     public bool Rejected => (int)status is >= 400 and < 500;
+    public bool TerminalRejection => status is HttpStatusCode.BadRequest or HttpStatusCode.NotFound or HttpStatusCode.Conflict;
 }
 
 internal sealed record Product(Guid Id, string Name, string Category, decimal Price, bool SendToKitchen, bool Active)

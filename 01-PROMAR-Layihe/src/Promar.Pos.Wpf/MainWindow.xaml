@@ -251,6 +251,8 @@
                             <Button x:Name="CardChoice" Margin="4,0,0,0" Content="Kart" Click="ChooseCard" />
                         </UniformGrid>
                         <TextBlock x:Name="CheckoutMessage" TextWrapping="Wrap" Foreground="{StaticResource Danger}" Margin="0,8,0,0" Visibility="Collapsed" />
+                        <Button x:Name="CheckoutDiscard" Content="Gözləyən qeydi təmizlə" MinHeight="48" Margin="0,8,0,0"
+                                Foreground="{StaticResource Danger}" Visibility="Collapsed" Click="DiscardPendingCheckout" />
                         <Grid Margin="0,12,0,0">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="1.5*"/></Grid.ColumnDefinitions>
                             <Button x:Name="CheckoutCancel" Content="İmtina" MinHeight="60" Margin="0,0,4,0" Click="CloseCheckout" />
