@@ -57,7 +57,7 @@ internal sealed class PosStore(PosOptions options) : IDisposable
                 table_id INTEGER NOT NULL REFERENCES pos_tables(id),
                 created_at INTEGER NOT NULL,
                 payload BLOB NOT NULL,
-                status TEXT NOT NULL CHECK (status IN ('queued', 'printing', 'sent', 'failed', 'uncertain')),
+                status TEXT NOT NULL CHECK (status IN ('queued', 'printing', 'sent', 'failed', 'uncertain', 'unconfigured', 'resolved')),
                 attempts INTEGER NOT NULL DEFAULT 0,
                 available_at INTEGER NOT NULL
             );
@@ -66,6 +66,7 @@ internal sealed class PosStore(PosOptions options) : IDisposable
             """))
             schema.ExecuteNonQuery();
 
+        EnsurePrintJobsStatusConstraint(connection, transaction);
         EnsureSalesSyncColumns(connection, transaction);
         using (var syncIndex = Command(connection, transaction,
             "CREATE INDEX IF NOT EXISTS ix_sales_sync_pending ON sales(cloud_sent_at, sync_failed_at);"))
@@ -181,7 +182,8 @@ internal sealed class PosStore(PosOptions options) : IDisposable
 
         var id = Guid.NewGuid();
         var isAdditional = lines.Any(line => line.SentQuantity > 0);
-        InsertPrint(connection, transaction, id, "kitchen", tableId, EscPosReceipt.Kitchen(id, tableName, additions, isAdditional));
+        InsertPrint(connection, transaction, id, "kitchen", tableId, EscPosReceipt.Kitchen(id, tableName, additions, isAdditional),
+            printerConfigured ? "queued" : "unconfigured");
 
         using (var update = Command(connection, transaction, """
             UPDATE order_lines SET sent_quantity = quantity
@@ -203,7 +205,8 @@ internal sealed class PosStore(PosOptions options) : IDisposable
             throw new PosException(409, "Boş sifariş üçün hesab çap edilə bilməz.");
 
         var id = Guid.NewGuid();
-        InsertPrint(connection, transaction, id, "bill", tableId, EscPosReceipt.Bill(id, tableName, order));
+        InsertPrint(connection, transaction, id, "bill", tableId, EscPosReceipt.Bill(id, tableName, order),
+            printerConfigured ? "queued" : "unconfigured");
         transaction.Commit();
 
         var items = order.Lines.Select(line => new PrintItemDto(line.Name, line.Quantity)).ToArray();
@@ -374,17 +377,60 @@ internal sealed class PosStore(PosOptions options) : IDisposable
         return jobs;
     }
 
-    public object RetryPrint(Guid id)
+    public object RetryPrint(Guid id, Func<string, bool> isPrinterConfigured)
     {
         using var connection = Open();
-        using var update = Command(connection, null, """
+        using var transaction = connection.BeginTransaction(deferred: false);
+        var kind = ReadPrintKindForStatus(connection, transaction, id, "failed");
+        if (kind is null)
+            throw new PosException(409, "Yalnız göndərilmədiyi məlum olan uğursuz çap yenidən növbəyə alına bilər.");
+        if (!isPrinterConfigured(kind))
+            throw new PosException(409, "Bu çap işi üçün printer konfiqurasiya edilməyib.");
+
+        using var update = Command(connection, transaction, """
             UPDATE print_jobs SET status = 'queued', attempts = 0, available_at = $now
             WHERE id = $id AND status = 'failed';
             """, ("$now", UnixNow()), ("$id", id.ToString()));
-        if (update.ExecuteNonQuery() == 0)
-            throw new PosException(409, "Yalnız göndərilmədiyi məlum olan uğursuz çap yenidən növbəyə alına bilər.");
+        update.ExecuteNonQuery();
+        transaction.Commit();
 
         return new { jobId = id, status = "queued" };
+    }
+
+    public object ReprintUncertain(Guid id, ReprintRequest request, Func<string, bool> isPrinterConfigured)
+    {
+        if (!request.Confirmed)
+            throw new PosException(400, "Qeyri-müəyyən çapın təkrar göndərilməsi üçün operator təsdiqi tələb olunur.");
+
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        var kind = ReadPrintKindForStatus(connection, transaction, id, "uncertain");
+        if (kind is null)
+            throw new PosException(409, "Yalnız qeyri-müəyyən statuslu çap işi təsdiqlə təkrar göndərilə bilər.");
+        if (!isPrinterConfigured(kind))
+            throw new PosException(409, "Bu çap işi üçün printer konfiqurasiya edilməyib.");
+
+        using var update = Command(connection, transaction, """
+            UPDATE print_jobs SET status = 'queued', attempts = 0, available_at = $now
+            WHERE id = $id AND status = 'uncertain';
+            """, ("$now", UnixNow()), ("$id", id.ToString()));
+        update.ExecuteNonQuery();
+        transaction.Commit();
+
+        return new { jobId = id, status = "queued" };
+    }
+
+    public object ResolvePrint(Guid id)
+    {
+        using var connection = Open();
+        using var update = Command(connection, null, """
+            UPDATE print_jobs SET status = 'resolved'
+            WHERE id = $id AND status IN ('uncertain', 'failed', 'unconfigured');
+            """, ("$id", id.ToString()));
+        if (update.ExecuteNonQuery() == 0)
+            throw new PosException(409, "Yalnız qeyri-müəyyən, uğursuz və ya printersiz çap işi bağlana bilər.");
+
+        return new { jobId = id, status = "resolved" };
     }
 
     internal PrintWork? ClaimPrint(string kind)
@@ -444,6 +490,42 @@ internal sealed class PosStore(PosOptions options) : IDisposable
         }.ToString());
         connection.Open();
         return connection;
+    }
+
+    private static void EnsurePrintJobsStatusConstraint(SqliteConnection connection, SqliteTransaction transaction)
+    {
+        using var check = Command(connection, transaction,
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'print_jobs';");
+        var ddl = check.ExecuteScalar() as string ?? "";
+        if (ddl.Contains("'unconfigured'", StringComparison.Ordinal) && ddl.Contains("'resolved'", StringComparison.Ordinal))
+            return;
+
+        using var migrate = Command(connection, transaction, """
+            ALTER TABLE print_jobs RENAME TO print_jobs_legacy;
+            CREATE TABLE print_jobs (
+                id TEXT PRIMARY KEY,
+                kind TEXT NOT NULL CHECK (kind IN ('kitchen', 'bill')),
+                table_id INTEGER NOT NULL REFERENCES pos_tables(id),
+                created_at INTEGER NOT NULL,
+                payload BLOB NOT NULL,
+                status TEXT NOT NULL CHECK (status IN ('queued', 'printing', 'sent', 'failed', 'uncertain', 'unconfigured', 'resolved')),
+                attempts INTEGER NOT NULL DEFAULT 0,
+                available_at INTEGER NOT NULL
+            );
+            INSERT INTO print_jobs (id, kind, table_id, created_at, payload, status, attempts, available_at)
+            SELECT id, kind, table_id, created_at, payload, status, attempts, available_at FROM print_jobs_legacy;
+            DROP TABLE print_jobs_legacy;
+            CREATE INDEX IF NOT EXISTS ix_print_jobs_status ON print_jobs(status, kind, available_at);
+            """);
+        migrate.ExecuteNonQuery();
+    }
+
+    private static string? ReadPrintKindForStatus(SqliteConnection connection, SqliteTransaction transaction, Guid id, string expectedStatus)
+    {
+        using var select = Command(connection, transaction,
+            "SELECT kind FROM print_jobs WHERE id = $id AND status = $status;",
+            ("$id", id.ToString()), ("$status", expectedStatus));
+        return select.ExecuteScalar() as string;
     }
 
     private static void EnsureSalesSyncColumns(SqliteConnection connection, SqliteTransaction transaction)
@@ -540,13 +622,13 @@ internal sealed class PosStore(PosOptions options) : IDisposable
             Money.FromCents(lines.Sum(line => line.Quantity * line.PriceCents)));
     }
 
-    private static void InsertPrint(SqliteConnection connection, SqliteTransaction transaction, Guid id, string kind, int tableId, byte[] payload)
+    private static void InsertPrint(SqliteConnection connection, SqliteTransaction transaction, Guid id, string kind, int tableId, byte[] payload, string status)
     {
         var now = UnixNow();
         using var insert = Command(connection, transaction, """
             INSERT INTO print_jobs (id, kind, table_id, created_at, payload, status, available_at)
-            VALUES ($id, $kind, $table, $now, $payload, 'queued', $now);
-            """, ("$id", id.ToString()), ("$kind", kind), ("$table", tableId), ("$now", now), ("$payload", payload));
+            VALUES ($id, $kind, $table, $now, $payload, $status, $now);
+            """, ("$id", id.ToString()), ("$kind", kind), ("$table", tableId), ("$now", now), ("$payload", payload), ("$status", status));
         insert.ExecuteNonQuery();
     }
 

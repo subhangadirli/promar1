@@ -92,6 +92,7 @@ internal sealed class PrinterTransport(PosOptions options, ILogger<PrinterTransp
 
     public bool KitchenConfigured => _kitchen is not null;
     public bool BillConfigured => _bill is not null;
+    public bool IsConfigured(string kind) => kind == "kitchen" ? KitchenConfigured : BillConfigured;
 
     public async Task<PrintDelivery> TransmitAsync(PrintWork work, CancellationToken cancellationToken)
     {

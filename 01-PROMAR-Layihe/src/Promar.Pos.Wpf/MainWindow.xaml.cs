@@ -129,8 +129,85 @@ public partial class MainWindow : Window
             });
         });
 
-    private void ToggleHallMenu(object sender, RoutedEventArgs e) =>
-        HallMenu.Visibility = HallMenu.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+    private async void ToggleHallMenu(object sender, RoutedEventArgs e)
+    {
+        var opening = HallMenu.Visibility != Visibility.Visible;
+        HallMenu.Visibility = opening ? Visibility.Visible : Visibility.Collapsed;
+        if (opening)
+            await RunAsync(LoadPrintJobsAsync);
+    }
+
+    private async Task LoadPrintJobsAsync()
+    {
+        var selectedId = (PrintJobsList.SelectedItem as PrintQueueItem)?.Id;
+        var jobs = await _api.PrintJobsAsync();
+        PrintJobsList.ItemsSource = jobs;
+        PrintJobsList.SelectedItem = jobs.FirstOrDefault(job => job.Id == selectedId);
+        UpdatePrintJobButtons();
+    }
+
+    private void PrintJobSelectionChanged(object sender, SelectionChangedEventArgs e) => UpdatePrintJobButtons();
+
+    private void UpdatePrintJobButtons()
+    {
+        var selected = PrintJobsList.SelectedItem as PrintQueueItem;
+        PrintRetryButton.IsEnabled = selected?.CanRetry == true;
+        PrintReprintButton.IsEnabled = selected?.CanReprint == true;
+        PrintResolveButton.IsEnabled = selected?.CanResolve == true;
+    }
+
+    private async void RefreshPrintJobs(object sender, RoutedEventArgs e) =>
+        await RunAsync(async () =>
+        {
+            await LoadPrintJobsAsync();
+            ShowStatus("Çap növbəsi yeniləndi.");
+        });
+
+    private async void RetrySelectedPrint(object sender, RoutedEventArgs e)
+    {
+        if (PrintJobsList.SelectedItem is not PrintQueueItem { CanRetry: true } job)
+            return;
+        await RunAsync(async () =>
+        {
+            await _api.RetryPrintAsync(job.Id);
+            await LoadPrintJobsAsync();
+            ShowStatus("Uğursuz çap işi yenidən növbəyə alındı.");
+        });
+    }
+
+    private async void ReprintSelectedPrint(object sender, RoutedEventArgs e)
+    {
+        if (PrintJobsList.SelectedItem is not PrintQueueItem { CanReprint: true } job)
+            return;
+        var confirm = MessageBox.Show(
+            this,
+            "Bu çekin printerdən çıxmadığını fiziki yoxlamısınız? Təsdiqləsəniz iş təkrar çap növbəsinə alınacaq.",
+            "Qeyri-müəyyən çapın təkrarı",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning,
+            MessageBoxResult.No);
+        if (confirm != MessageBoxResult.Yes)
+            return;
+
+        await RunAsync(async () =>
+        {
+            await _api.ReprintUncertainAsync(job.Id);
+            await LoadPrintJobsAsync();
+            ShowStatus("Qeyri-müəyyən çap işi təsdiqlə yenidən növbəyə alındı.");
+        });
+    }
+
+    private async void ResolveSelectedPrint(object sender, RoutedEventArgs e)
+    {
+        if (PrintJobsList.SelectedItem is not PrintQueueItem { CanResolve: true } job)
+            return;
+        await RunAsync(async () =>
+        {
+            await _api.ResolvePrintAsync(job.Id);
+            await LoadPrintJobsAsync();
+            ShowStatus("Çap işi həll edilmiş kimi bağlandı.");
+        });
+    }
 
     private void SaveKey(object sender, RoutedEventArgs e)
     {

@@ -100,17 +100,53 @@
                         <TextBlock Text="Menyu" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </DockPanel>
                 </Border>
-                <Border Grid.Row="1" Padding="16" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top"
-                        Width="355" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4">
-                    <StackPanel>
-                        <TextBlock Text="Yerli servis" FontSize="17" FontWeight="SemiBold" />
-                        <Button Margin="0,12,0,0" Click="ReloadHall" Content="Masa və kataloqu yenilə" />
-                        <Button Margin="0,8,0,0" Click="SyncCatalog" Content="Sinxronlaşdır" />
-                        <TextBlock Text="Servis açarı" Margin="0,16,0,5" />
-                        <PasswordBox x:Name="AccessKey" Height="48" Padding="8" AutomationProperties.Name="Servis açarı" />
-                        <Button Margin="0,8,0,0" Click="SaveKey" Content="Bu sessiyaya tətbiq et" />
-                    </StackPanel>
-                </Border>
+                <Grid Grid.Row="1" Margin="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="355" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Padding="16" VerticalAlignment="Top"
+                            Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4">
+                        <StackPanel>
+                            <TextBlock Text="Yerli servis" FontSize="17" FontWeight="SemiBold" />
+                            <Button Margin="0,12,0,0" Click="ReloadHall" Content="Masa və kataloqu yenilə" />
+                            <Button Margin="0,8,0,0" Click="SyncCatalog" Content="Sinxronlaşdır" />
+                            <TextBlock Text="Servis açarı" Margin="0,16,0,5" />
+                            <PasswordBox x:Name="AccessKey" Height="48" Padding="8" AutomationProperties.Name="Servis açarı" />
+                            <Button Margin="0,8,0,0" Click="SaveKey" Content="Bu sessiyaya tətbiq et" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Margin="12,0,0,0" Padding="16"
+                            Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                                <Button DockPanel.Dock="Right" Content="Yenilə" Click="RefreshPrintJobs" />
+                                <TextBlock Text="Çap növbəsi" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0">
+                                <Button x:Name="PrintRetryButton" Content="Yenidən göndər" Margin="0,0,8,0" IsEnabled="False" Click="RetrySelectedPrint" />
+                                <Button x:Name="PrintReprintButton" Content="Təsdiqlə təkrar çap" Margin="0,0,8,0" IsEnabled="False" Click="ReprintSelectedPrint" />
+                                <Button x:Name="PrintResolveButton" Content="Bağla (həll edildi)" IsEnabled="False" Click="ResolveSelectedPrint" />
+                            </StackPanel>
+                            <ListBox x:Name="PrintJobsList" SelectionChanged="PrintJobSelectionChanged"
+                                     BorderBrush="{StaticResource Line}" BorderThickness="1"
+                                     ScrollViewer.PanningMode="VerticalOnly" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     AutomationProperties.Name="Çap növbəsi">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel LastChildFill="True">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding HeaderText}" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding MetaText}" FontSize="12" Foreground="{StaticResource Muted}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+                </Grid>
             </Grid>
 
             <Grid x:Name="OrderView" Visibility="Collapsed" SizeChanged="OrderSizeChanged">

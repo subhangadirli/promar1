@@ -108,7 +108,7 @@ async function main() {
     const dll = process.argv[3] || path.join(__dirname, 'bin', 'Debug', 'net10.0', 'Promar.Pos.Service.dll');
     const dotnet = process.argv[2] || 'dotnet';
 
-    async function start() {
+    async function start({ configurePrinters = true } = {}) {
       child = spawn(dotnet, [dll], {
         cwd: __dirname,
         windowsHide: true,
@@ -120,9 +120,9 @@ async function main() {
           Pos__CloudUrl: `http://127.0.0.1:${cloudPort}`,
           Pos__CloudKey: cloudKey,
           Pos__SyncEverySeconds: '3600',
-          Pos__KitchenPrinter__IpAddress: '127.0.0.1',
+          Pos__KitchenPrinter__IpAddress: configurePrinters ? '127.0.0.1' : '',
           Pos__KitchenPrinter__Port: String(kitchenPort),
-          Pos__BillPrinter__IpAddress: '127.0.0.1',
+          Pos__BillPrinter__IpAddress: configurePrinters ? '127.0.0.1' : '',
           Pos__BillPrinter__Port: String(billPort)
         },
         stdio: ['ignore', 'pipe', 'pipe']
@@ -210,12 +210,32 @@ async function main() {
     assert.equal((await api('/api/catalog')).length, 5);
     assert.equal((await api('/api/print-jobs')).find(job => job.id === first.jobId).status, 'uncertain');
     await post(`/api/print-jobs/${first.jobId}/retry`, undefined, 409);
+    await post(`/api/print-jobs/${first.jobId}/reprint`, { confirmed: false }, 400);
+    await post(`/api/print-jobs/${first.jobId}/reprint`, { confirmed: true });
+    await eventually(() => kitchenReceipts.length === 3, 'confirmed reprint of uncertain job');
+    assert.equal((await api('/api/print-jobs')).find(job => job.id === first.jobId).status, 'sent');
+    await post(`/api/print-jobs/${first.jobId}/resolve`, undefined, 409);
+
     cloudOnline = true;
     await post('/api/sync');
     assert.deepEqual(sales.get(payment.operationId), closed);
     assert.equal((await post('/api/sync')).salesForwarded, 0);
     assert.equal(sales.size, 1);
-    assert.equal(kitchenReceipts.length, 2);
+    assert.equal(kitchenReceipts.length, 3);
+
+    // Unconfigured printer must store jobs as 'unconfigured' and never spontaneously print after printer setup.
+    await finishProcess(child);
+    await start({ configurePrinters: false });
+    await post('/api/orders/6/items', { productId: products[0].id, delta: 1 });
+    const unconfiguredKitchen = await post('/api/orders/6/kitchen');
+    assert.equal(unconfiguredKitchen.status, 'printerUnavailable');
+    assert.equal((await api('/api/print-jobs')).find(job => job.id === unconfiguredKitchen.jobId).status, 'unconfigured');
+    await finishProcess(child);
+    await start({ configurePrinters: true });
+    await delay(1500);
+    assert.equal(kitchenReceipts.length, 3, 'historical unconfigured print job must not auto-print later');
+    await post(`/api/print-jobs/${unconfiguredKitchen.jobId}/resolve`);
+    assert.equal((await api('/api/print-jobs')).find(job => job.id === unconfiguredKitchen.jobId).status, 'resolved');
 
     // Poison-pill sale (409) must be quarantined without blocking subsequent healthy sales.
     const badSaleId = randomUUID();

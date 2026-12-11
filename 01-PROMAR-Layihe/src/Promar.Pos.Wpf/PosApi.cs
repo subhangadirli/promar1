@@ -31,6 +31,10 @@ internal sealed class PosApi
         SendAsync<Order>(HttpMethod.Post, $"/api/orders/{id}/items", new { productId, delta });
     public Task<PrintJob> KitchenAsync(int id) => SendAsync<PrintJob>(HttpMethod.Post, $"/api/orders/{id}/kitchen");
     public Task<PrintJob> BillAsync(int id) => SendAsync<PrintJob>(HttpMethod.Post, $"/api/orders/{id}/bill");
+    public Task<PrintQueueItem[]> PrintJobsAsync() => SendAsync<PrintQueueItem[]>(HttpMethod.Get, "/api/print-jobs");
+    public Task<object> RetryPrintAsync(Guid id) => SendAsync<object>(HttpMethod.Post, $"/api/print-jobs/{id}/retry");
+    public Task<object> ReprintUncertainAsync(Guid id) => SendAsync<object>(HttpMethod.Post, $"/api/print-jobs/{id}/reprint", new { confirmed = true });
+    public Task<object> ResolvePrintAsync(Guid id) => SendAsync<object>(HttpMethod.Post, $"/api/print-jobs/{id}/resolve");
     public Task<Sale> CheckoutAsync(int id, string paymentMethod, Guid operationId) =>
         SendAsync<Sale>(HttpMethod.Post, $"/api/orders/{id}/checkout", new { paymentMethod, operationId });
     public Task<SyncResult> SyncAsync() => SendAsync<SyncResult>(HttpMethod.Post, "/api/sync");
@@ -88,6 +92,26 @@ internal sealed record OrderLine(Guid ProductId, string Name, int Quantity, int 
 }
 
 internal sealed record PrintJob(Guid? JobId, string Status);
+internal sealed record PrintQueueItem(Guid Id, string Kind, int TableId, DateTimeOffset CreatedAt, string Status, int Attempts)
+{
+    public string KindText => Kind == "kitchen" ? "Mətbəx" : "Hesab";
+    public string HeaderText => $"{KindText} · Masa {TableId}";
+    public string StatusText => Status switch
+    {
+        "queued" => "Növbədə",
+        "printing" => "Çap olunur",
+        "sent" => "Göndərildi",
+        "failed" => "Uğursuz",
+        "uncertain" => "Qeyri-müəyyən",
+        "unconfigured" => "Printer yoxdur",
+        "resolved" => "Bağlanıb",
+        _ => Status
+    };
+    public string MetaText => $"{CreatedAt.ToLocalTime():HH:mm} · {StatusText} · cəhd {Attempts}";
+    public bool CanRetry => Status == "failed";
+    public bool CanReprint => Status == "uncertain";
+    public bool CanResolve => Status is "uncertain" or "failed" or "unconfigured";
+}
 internal sealed record SyncResult(string Status);
 internal sealed record Sale(Guid Id, int TableId, decimal Total, string PaymentMethod);
 
