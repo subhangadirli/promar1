@@ -68,6 +68,8 @@ api.MapPost("/orders/{tableId:int}/bill", (int tableId, PosStore store, PrinterT
 api.MapPost("/orders/{tableId:int}/checkout", (int tableId, CheckoutRequest request, PosStore store) => store.Checkout(tableId, request));
 api.MapGet("/print-jobs", (PosStore store) => store.ReadPrintJobs());
 api.MapPost("/print-jobs/{id:guid}/retry", (Guid id, PosStore store) => store.RetryPrint(id));
+api.MapGet("/sales/sync-issues", (PosStore store) => store.ReadSyncIssues());
+api.MapPost("/sales/{id:guid}/retry-sync", (Guid id, PosStore store) => store.RetrySyncIssue(id));
 api.MapPost("/sync", (SyncCoordinator coordinator, CancellationToken cancellationToken) => coordinator.RefreshAsync(cancellationToken));
 
 app.Run();

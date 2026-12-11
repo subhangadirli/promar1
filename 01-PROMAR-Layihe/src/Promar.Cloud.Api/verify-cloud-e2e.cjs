@@ -269,7 +269,7 @@ async function main() {
     // 4. Live POS Service syncs catalog from Cloud API, creates order, prints, checks out, and syncs sale back to PostgreSQL.
     await startPos();
     const firstSync = await api(posUrl, '/api/sync', { method: 'POST', key: localKey });
-    assert.deepEqual(firstSync, { status: 'synced', products: 3, salesForwarded: 0 });
+    assert.deepEqual(firstSync, { status: 'synced', products: 3, salesForwarded: 0, syncIssues: 0 });
     const posCatalog = await api(posUrl, '/api/catalog', { key: localKey });
     assert.equal(posCatalog.length, 3);
 
@@ -287,7 +287,7 @@ async function main() {
     assert.equal(sale.total, 23.00);
 
     const secondSync = await api(posUrl, '/api/sync', { method: 'POST', key: localKey });
-    assert.deepEqual(secondSync, { status: 'synced', products: 3, salesForwarded: 1 });
+    assert.deepEqual(secondSync, { status: 'synced', products: 3, salesForwarded: 1, syncIssues: 0 });
 
     const cloudSales = await api(cloudUrl, '/api/sales', { key: adminKey });
     assert.equal(cloudSales.length, 1);
@@ -311,12 +311,42 @@ async function main() {
       body: { ...sale, id: randomUUID(), total: 999.99 }
     });
 
+    // 5b. Real 409 conflict on POS sync must not block a subsequent healthy sale from reaching PostgreSQL.
+    const conflictId = randomUUID();
+    const healthyId = randomUUID();
+    await api(cloudUrl, '/api/sales', {
+      method: 'POST', key: posKey, code: 201,
+      body: {
+        id: conflictId,
+        tableId: 4,
+        closedAt: new Date().toISOString(),
+        total: 2.00,
+        paymentMethod: 'cash',
+        lines: [{ productId: ayran.id, name: ayran.name, quantity: 1, unitPrice: 2.00 }]
+      }
+    });
+    await api(posUrl, '/api/orders/4/items', { method: 'POST', key: localKey, body: { productId: kabab.id, delta: 1 } });
+    await api(posUrl, '/api/orders/4/checkout', { method: 'POST', key: localKey, body: { paymentMethod: 'card', operationId: conflictId } });
+    await api(posUrl, '/api/orders/5/items', { method: 'POST', key: localKey, body: { productId: çay.id, delta: 1 } });
+    await api(posUrl, '/api/orders/5/checkout', { method: 'POST', key: localKey, body: { paymentMethod: 'cash', operationId: healthyId } });
+
+    const conflictSync = await api(posUrl, '/api/sync', { method: 'POST', key: localKey });
+    assert.deepEqual(conflictSync, { status: 'pending', products: 3, salesForwarded: 1, syncIssues: 1 });
+    const posSyncIssues = await api(posUrl, '/api/sales/sync-issues', { key: localKey });
+    assert.equal(posSyncIssues.length, 1);
+    assert.equal(posSyncIssues[0].id, conflictId);
+    assert.equal(posSyncIssues[0].errorCode, 409);
+
+    const salesAfterConflict = await api(cloudUrl, '/api/sales', { key: adminKey });
+    assert.equal(salesAfterConflict.length, 3);
+    assert.ok(salesAfterConflict.some(s => s.id === healthyId), 'healthy sale must reach PostgreSQL despite earlier 409');
+
     // 6. Restart Cloud API against same PostgreSQL DB to verify schema idempotency & persistence.
     await finishProcess(cloudChild);
     cloudChild = undefined;
     await startCloud();
     assert.equal((await api(cloudUrl, '/api/catalog', { key: adminKey })).length, 3);
-    assert.equal((await api(cloudUrl, '/api/sales', { key: adminKey })).length, 1);
+    assert.equal((await api(cloudUrl, '/api/sales', { key: adminKey })).length, 3);
     assert.equal(çay.name, 'Çay');
 
     console.log(`PASS: Cloud API + PostgreSQL + POS Service E2E (auth, CRUD, catalog sync, kitchen print, sale upload, 200 duplicate, 409 conflict, restart${hasBackOfficeDist ? ', Back-office static SPA' : ''}).`);

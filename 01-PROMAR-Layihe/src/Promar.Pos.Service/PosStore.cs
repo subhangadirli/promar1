@@ -46,7 +46,10 @@ internal sealed class PosStore(PosOptions options) : IDisposable
                 id TEXT PRIMARY KEY,
                 table_id INTEGER NOT NULL REFERENCES pos_tables(id),
                 body TEXT NOT NULL,
-                cloud_sent_at INTEGER
+                cloud_sent_at INTEGER,
+                sync_error_code INTEGER,
+                sync_error_message TEXT,
+                sync_failed_at INTEGER
             );
             CREATE TABLE IF NOT EXISTS print_jobs (
                 id TEXT PRIMARY KEY,
@@ -62,6 +65,11 @@ internal sealed class PosStore(PosOptions options) : IDisposable
             CREATE INDEX IF NOT EXISTS ix_sales_cloud_sent_at ON sales(cloud_sent_at);
             """))
             schema.ExecuteNonQuery();
+
+        EnsureSalesSyncColumns(connection, transaction);
+        using (var syncIndex = Command(connection, transaction,
+            "CREATE INDEX IF NOT EXISTS ix_sales_sync_pending ON sales(cloud_sent_at, sync_failed_at);"))
+            syncIndex.ExecuteNonQuery();
 
         // The exclusive service lock proves any prior sender has stopped. It may have transmitted bytes.
         using (var recover = Command(connection, transaction, "UPDATE print_jobs SET status = 'uncertain' WHERE status = 'printing';"))
@@ -269,7 +277,11 @@ internal sealed class PosStore(PosOptions options) : IDisposable
     internal IReadOnlyList<SaleDto> PendingSales()
     {
         using var connection = Open();
-        using var select = Command(connection, null, "SELECT body FROM sales WHERE cloud_sent_at IS NULL ORDER BY rowid LIMIT 100;");
+        using var select = Command(connection, null, """
+            SELECT body FROM sales
+            WHERE cloud_sent_at IS NULL AND sync_failed_at IS NULL
+            ORDER BY rowid LIMIT 100;
+            """);
         using var reader = select.ExecuteReader();
         var sales = new List<SaleDto>();
         while (reader.Read())
@@ -281,9 +293,69 @@ internal sealed class PosStore(PosOptions options) : IDisposable
     internal void MarkSaleSynced(Guid saleId)
     {
         using var connection = Open();
-        using var update = Command(connection, null, "UPDATE sales SET cloud_sent_at = $now WHERE id = $id;",
-            ("$now", UnixNow()), ("$id", saleId.ToString()));
+        using var update = Command(connection, null, """
+            UPDATE sales
+            SET cloud_sent_at = $now, sync_error_code = NULL, sync_error_message = NULL, sync_failed_at = NULL
+            WHERE id = $id;
+            """, ("$now", UnixNow()), ("$id", saleId.ToString()));
         update.ExecuteNonQuery();
+    }
+
+    internal void MarkSaleSyncIssue(Guid saleId, int errorCode, string errorMessage)
+    {
+        using var connection = Open();
+        using var update = Command(connection, null, """
+            UPDATE sales
+            SET sync_error_code = $code, sync_error_message = $message, sync_failed_at = $now
+            WHERE id = $id AND cloud_sent_at IS NULL;
+            """, ("$code", errorCode), ("$message", errorMessage), ("$now", UnixNow()), ("$id", saleId.ToString()));
+        update.ExecuteNonQuery();
+    }
+
+    internal int CountSyncIssues()
+    {
+        using var connection = Open();
+        using var count = Command(connection, null,
+            "SELECT COUNT(*) FROM sales WHERE cloud_sent_at IS NULL AND sync_failed_at IS NOT NULL;");
+        return Convert.ToInt32(count.ExecuteScalar());
+    }
+
+    public IReadOnlyList<SaleSyncIssueDto> ReadSyncIssues()
+    {
+        using var connection = Open();
+        using var select = Command(connection, null, """
+            SELECT body, sync_error_code, sync_error_message, sync_failed_at
+            FROM sales
+            WHERE cloud_sent_at IS NULL AND sync_failed_at IS NOT NULL
+            ORDER BY sync_failed_at DESC, rowid DESC LIMIT 100;
+            """);
+        using var reader = select.ExecuteReader();
+        var issues = new List<SaleSyncIssueDto>();
+        while (reader.Read())
+        {
+            var sale = JsonSerializer.Deserialize<SaleDto>(reader.GetString(0), JsonOptions)!;
+            issues.Add(new SaleSyncIssueDto(
+                sale.Id, sale.TableId, sale.ClosedAt, sale.Total, sale.PaymentMethod,
+                reader.IsDBNull(1) ? 0 : reader.GetInt32(1),
+                reader.IsDBNull(2) ? "" : reader.GetString(2),
+                DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(3))));
+        }
+
+        return issues;
+    }
+
+    public object RetrySyncIssue(Guid id)
+    {
+        using var connection = Open();
+        using var update = Command(connection, null, """
+            UPDATE sales
+            SET sync_error_code = NULL, sync_error_message = NULL, sync_failed_at = NULL
+            WHERE id = $id AND cloud_sent_at IS NULL AND sync_failed_at IS NOT NULL;
+            """, ("$id", id.ToString()));
+        if (update.ExecuteNonQuery() == 0)
+            throw new PosException(409, "Yalnız sinxronizasiyada xəta almış satış yenidən növbəyə alına bilər.");
+
+        return new { saleId = id, status = "queued" };
     }
 
     public IReadOnlyList<PrintJobDto> ReadPrintJobs()
@@ -372,6 +444,33 @@ internal sealed class PosStore(PosOptions options) : IDisposable
         }.ToString());
         connection.Open();
         return connection;
+    }
+
+    private static void EnsureSalesSyncColumns(SqliteConnection connection, SqliteTransaction transaction)
+    {
+        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var info = Command(connection, transaction, "PRAGMA table_info(sales);"))
+        using (var reader = info.ExecuteReader())
+        {
+            while (reader.Read())
+                columns.Add(reader.GetString(1));
+        }
+
+        if (!columns.Contains("sync_error_code"))
+        {
+            using var alter = Command(connection, transaction, "ALTER TABLE sales ADD COLUMN sync_error_code INTEGER;");
+            alter.ExecuteNonQuery();
+        }
+        if (!columns.Contains("sync_error_message"))
+        {
+            using var alter = Command(connection, transaction, "ALTER TABLE sales ADD COLUMN sync_error_message TEXT;");
+            alter.ExecuteNonQuery();
+        }
+        if (!columns.Contains("sync_failed_at"))
+        {
+            using var alter = Command(connection, transaction, "ALTER TABLE sales ADD COLUMN sync_failed_at INTEGER;");
+            alter.ExecuteNonQuery();
+        }
     }
 
     private static long UnixNow() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

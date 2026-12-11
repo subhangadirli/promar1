@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
@@ -11,11 +12,11 @@ internal sealed class SyncCoordinator(PosStore store, PosOptions options, IHttpC
     public async Task<SyncResultDto> RefreshAsync(CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(options.CloudUrl))
-            return new SyncResultDto("notConfigured", store.ReadCatalog().Count, 0);
+            return new SyncResultDto("notConfigured", store.ReadCatalog().Count, 0, store.CountSyncIssues());
         if (!Uri.TryCreate(options.CloudUrl.TrimEnd('/') + "/", UriKind.Absolute, out var origin) ||
             (origin.Scheme != Uri.UriSchemeHttps && !(origin.Scheme == Uri.UriSchemeHttp && origin.IsLoopback)) ||
             !string.IsNullOrEmpty(origin.UserInfo) || !string.IsNullOrEmpty(origin.Query) || !string.IsNullOrEmpty(origin.Fragment))
-            return new SyncResultDto("invalidCloudUrl", store.ReadCatalog().Count, 0);
+            return new SyncResultDto("invalidCloudUrl", store.ReadCatalog().Count, 0, store.CountSyncIssues());
 
         await _gate.WaitAsync(cancellationToken);
         try
@@ -47,9 +48,24 @@ internal sealed class SyncCoordinator(PosStore store, PosOptions options, IHttpC
                 foreach (var sale in store.PendingSales())
                 {
                     using var response = await client.PostAsJsonAsync("api/sales", sale, cancellationToken);
+                    if (response.IsSuccessStatusCode)
+                    {
+                        store.MarkSaleSynced(sale.Id);
+                        salesForwarded++;
+                        continue;
+                    }
+
+                    if (IsPermanentRejection(response.StatusCode))
+                    {
+                        var reason = await ReadErrorDetailAsync(response, cancellationToken);
+                        store.MarkSaleSyncIssue(sale.Id, (int)response.StatusCode, reason);
+                        salesReady = false;
+                        logger.LogWarning("POS satışı ({SaleId}) server tərəfindən rədd edildi ({StatusCode}) və operator növbəsinə keçirildi.",
+                            sale.Id, (int)response.StatusCode);
+                        continue;
+                    }
+
                     response.EnsureSuccessStatusCode();
-                    store.MarkSaleSynced(sale.Id);
-                    salesForwarded++;
                 }
             }
             catch (Exception error) when (IsSyncError(error, cancellationToken))
@@ -58,12 +74,67 @@ internal sealed class SyncCoordinator(PosStore store, PosOptions options, IHttpC
                 logger.LogWarning("POS satış növbəsi göndərilmədi ({ErrorType}).", error.GetType().Name);
             }
 
-            return new SyncResultDto(catalogReady && salesReady ? "synced" : "pending", products, salesForwarded);
+            var syncIssues = store.CountSyncIssues();
+            var status = catalogReady && salesReady && syncIssues == 0 ? "synced" : "pending";
+            return new SyncResultDto(status, products, salesForwarded, syncIssues);
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    private static bool IsPermanentRejection(HttpStatusCode statusCode) =>
+        statusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.UnprocessableEntity;
+
+    private static async Task<string> ReadErrorDetailAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (!string.IsNullOrWhiteSpace(body))
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(body);
+                    if (doc.RootElement.ValueKind == JsonValueKind.Object)
+                    {
+                        foreach (var prop in new[] { "message", "detail", "title" })
+                        {
+                            if (doc.RootElement.TryGetProperty(prop, out var value) && value.ValueKind == JsonValueKind.String)
+                            {
+                                var text = SanitizeError(value.GetString());
+                                if (!string.IsNullOrEmpty(text))
+                                    return text;
+                            }
+                        }
+                    }
+                }
+                catch (JsonException)
+                {
+                    // Fall back to raw text snippet below.
+                }
+
+                var raw = SanitizeError(body);
+                if (!string.IsNullOrEmpty(raw))
+                    return raw;
+            }
+        }
+        catch (Exception error) when (error is HttpRequestException or IOException ||
+            (error is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            // Ignore body read failures and fall back to status code text.
+        }
+
+        return $"HTTP {(int)response.StatusCode}";
+    }
+
+    private static string SanitizeError(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return "";
+        var clean = new string(text.Trim().Where(ch => !char.IsControl(ch)).ToArray());
+        return clean.Length > 300 ? clean[..300] : clean;
     }
 
     private static bool IsSyncError(Exception error, CancellationToken cancellationToken) =>

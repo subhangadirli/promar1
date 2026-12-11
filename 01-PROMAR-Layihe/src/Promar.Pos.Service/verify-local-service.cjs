@@ -63,6 +63,7 @@ async function main() {
   const kitchenReceipts = [];
   const billReceipts = [];
   const sales = new Map();
+  const rejectedSaleIds = new Set();
   let cloudOnline = true;
   const kitchen = capturePrinter(kitchenReceipts);
   const bill = capturePrinter(billReceipts);
@@ -83,6 +84,10 @@ async function main() {
       const chunks = [];
       for await (const chunk of request) chunks.push(chunk);
       const sale = JSON.parse(Buffer.concat(chunks).toString());
+      if (rejectedSaleIds.has(sale.id)) {
+        response.writeHead(409, { 'Content-Type': 'application/json' }).end(JSON.stringify({ message: 'Conflict test' }));
+        return;
+      }
       sales.set(sale.id, sale);
       response.writeHead(201).end();
       return;
@@ -175,6 +180,7 @@ async function main() {
     const closed = await post('/api/orders/1/checkout', payment);
     assert.deepEqual(await post('/api/orders/1/checkout', payment), closed);
     assert.equal((await post('/api/sync')).status, 'pending');
+    assert.equal((await api('/api/sales/sync-issues')).length, 0);
     assert.equal(sales.size, 0);
     await finishProcess(child);
 
@@ -198,7 +204,40 @@ async function main() {
     assert.equal((await post('/api/sync')).salesForwarded, 0);
     assert.equal(sales.size, 1);
     assert.equal(kitchenReceipts.length, 2);
-    console.log('PASS: SQLite restart, offline checkout, idempotent sync, A/B/C → A +1 and D, separate ESC/POS streams, interrupted print remains uncertain.');
+
+    // Poison-pill sale (409) must be quarantined without blocking subsequent healthy sales.
+    const badSaleId = randomUUID();
+    const goodSaleId = randomUUID();
+    rejectedSaleIds.add(badSaleId);
+    await post('/api/orders/2/items', { productId: products[0].id, delta: 1 });
+    await post('/api/orders/2/checkout', { paymentMethod: 'cash', operationId: badSaleId });
+    await post('/api/orders/3/items', { productId: products[1].id, delta: 1 });
+    await post('/api/orders/3/checkout', { paymentMethod: 'card', operationId: goodSaleId });
+
+    const partialSync = await post('/api/sync');
+    assert.equal(partialSync.status, 'pending');
+    assert.equal(partialSync.salesForwarded, 1);
+    assert.equal(partialSync.syncIssues, 1);
+    assert.ok(sales.has(goodSaleId), 'healthy sale must sync despite earlier 409');
+    assert.ok(!sales.has(badSaleId), 'rejected sale must stay quarantined');
+
+    const issues = await api('/api/sales/sync-issues');
+    assert.equal(issues.length, 1);
+    assert.equal(issues[0].id, badSaleId);
+    assert.equal(issues[0].errorCode, 409);
+    assert.equal(issues[0].errorMessage, 'Conflict test');
+    await post(`/api/sales/${goodSaleId}/retry-sync`, undefined, 409);
+
+    rejectedSaleIds.delete(badSaleId);
+    await post(`/api/sales/${badSaleId}/retry-sync`);
+    const recoveredSync = await post('/api/sync');
+    assert.equal(recoveredSync.status, 'synced');
+    assert.equal(recoveredSync.salesForwarded, 1);
+    assert.equal(recoveredSync.syncIssues, 0);
+    assert.ok(sales.has(badSaleId));
+    assert.equal((await api('/api/sales/sync-issues')).length, 0);
+
+    console.log('PASS: SQLite restart, offline checkout, idempotent sync, poison-pill quarantine/retry, A/B/C → A +1 and D, separate ESC/POS streams, interrupted print remains uncertain.');
   } catch (error) {
     console.error(processOutput);
     throw error;
