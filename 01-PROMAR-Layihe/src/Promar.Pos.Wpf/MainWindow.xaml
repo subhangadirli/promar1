@@ -4,14 +4,85 @@
         Title="PROMAR Restoran POS" Width="1366" Height="768" MinWidth="800" MinHeight="580"
         WindowStartupLocation="CenterScreen" Background="{StaticResource Canvas}"
         FontFamily="{StaticResource PosFont}" FontSize="14"
-        Loaded="WindowLoaded" UseLayoutRounding="True" SnapsToDevicePixels="True">
+        Loaded="WindowLoaded" Closed="WindowClosed" PreviewKeyDown="WindowPreviewKeyDown"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Grid Margin="8">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Grid x:Name="Workspace">
-            <Grid x:Name="HallView">
+            <Border x:Name="PinView" Background="#F2F2F2" BorderBrush="{StaticResource Line}" BorderThickness="1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="420" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Grid.Column="0" Margin="32,24">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock x:Name="PinClockText" Text="00:00" FontSize="52" FontWeight="SemiBold"
+                                       Foreground="{StaticResource Ink}" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="PinDateText" Text="01.01.2026" FontSize="15"
+                                       Foreground="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,2,0,28" />
+                            <Image Source="Assets/promar-on.png" Width="252" Stretch="Uniform" HorizontalAlignment="Center" />
+                            <TextBlock Text="Restoran POS" FontSize="16" FontWeight="Medium"
+                                       Foreground="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,12,0,0" />
+                            <Button x:Name="PinServiceButton" Content="Servis və sinxronizasiya"
+                                    MinHeight="48" Padding="18,6" Margin="0,36,0,0" HorizontalAlignment="Center"
+                                    Click="OpenPinServiceMenu" AutomationProperties.Name="Servis və sinxronizasiya" />
+                        </StackPanel>
+                    </Grid>
+                    <Border Grid.Column="1" Width="1" Background="#C3D4E4" Margin="0,36" />
+                    <Grid Grid.Column="2" Margin="32,16">
+                        <StackPanel VerticalAlignment="Center">
+                            <Border x:Name="PinReadoutBorder" MinHeight="72" Margin="4,0,4,0" Padding="14,8"
+                                    Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}"
+                                    BorderThickness="1" CornerRadius="4">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="PIN kod" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Muted}" />
+                                    <TextBlock x:Name="PinDotsText" Grid.Row="1" Text="○  ○  ○  ○" FontSize="26" FontWeight="Bold"
+                                               Foreground="{StaticResource Muted}" HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" Margin="0,2,0,0"
+                                               AutomationProperties.Name="PIN kod göstəricisi" />
+                                </Grid>
+                            </Border>
+                            <Border MinHeight="30" Margin="4,6,4,6">
+                                <TextBlock x:Name="PinErrorText" Foreground="{StaticResource Danger}" FontSize="13"
+                                           FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"
+                                           VerticalAlignment="Center" />
+                            </Border>
+                            <UniformGrid Columns="3" Rows="4">
+                                <Button Content="1" Tag="1" Click="PinDigitClick" MinHeight="64" Margin="4" FontSize="22" AutomationProperties.Name="1" />
+                                <Button Content="2" Tag="2" Click="PinDigitClick" MinHeight="64" Margin="4" FontSize="22" AutomationProperties.Name="2" />
+                                <Button Content="3" Tag="3" Click="PinDigitClick" MinHeight="64" Margin="4" FontSize="22" AutomationProperties.Name="3" />
+                                <Button Content="4" Tag="4" Click="PinDigitClick" MinHeight="64" Margin="4" FontSize="22" AutomationProperties.Name="4" />
+                                <Button Content="5" Tag="5" Click="PinDigitClick" MinHeight="64" Margin="4" FontSize="22" AutomationProperties.Name="5" />
+                                <Button Content="6" Tag="6" Click="PinDigitClick" MinHeight="64" Margin="4" FontSize="22" AutomationProperties.Name="6" />
+                                <Button Content="7" Tag="7" Click="PinDigitClick" MinHeight="64" Margin="4" FontSize="22" AutomationProperties.Name="7" />
+                                <Button Content="8" Tag="8" Click="PinDigitClick" MinHeight="64" Margin="4" FontSize="22" AutomationProperties.Name="8" />
+                                <Button Content="9" Tag="9" Click="PinDigitClick" MinHeight="64" Margin="4" FontSize="22" AutomationProperties.Name="9" />
+                                <Button Content="Təmizlə" Click="ClearPin" MinHeight="64" Margin="4" FontSize="14"
+                                        Background="{StaticResource Header}" Foreground="{StaticResource Muted}"
+                                        AutomationProperties.Name="PIN kodu təmizlə" />
+                                <Button Content="0" Tag="0" Click="PinDigitClick" MinHeight="64" Margin="4" FontSize="22" AutomationProperties.Name="0" />
+                                <Button Content="⌫" Click="BackspacePin" MinHeight="64" Margin="4" FontSize="22"
+                                        Background="{StaticResource Header}" Foreground="{StaticResource Ink}"
+                                        AutomationProperties.Name="Son rəqəmi sil" />
+                            </UniformGrid>
+                            <Button x:Name="PinSubmitButton" Content="Daxil ol" Click="SubmitPin"
+                                    Style="{StaticResource Primary}" MinHeight="64" Margin="4,10,4,0" FontSize="18"
+                                    AutomationProperties.Name="PIN ilə daxil ol" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <Grid x:Name="HallView" Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="64" />
                     <RowDefinition Height="*" />
@@ -23,7 +94,15 @@
                                 VerticalAlignment="Center">
                             <Image Source="Assets/promar-off.png" Width="44" />
                         </Button>
-                        <TextBlock DockPanel.Dock="Right" Text="POS" Margin="0,0,16,0" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button x:Name="LockButton" DockPanel.Dock="Right" Content="Kilidlə"
+                                MinHeight="48" MinWidth="96" Padding="14,4" Margin="0,0,10,0"
+                                VerticalAlignment="Center" Click="LockTerminal"
+                                ToolTip="Terminalı kilidlə" AutomationProperties.Name="Terminalı kilidlə" />
+                        <Border x:Name="WaiterHeaderBadge" DockPanel.Dock="Right" Margin="0,0,12,0" Padding="12,6"
+                                VerticalAlignment="Center" Background="#EDF4FA" BorderBrush="{StaticResource Line}"
+                                BorderThickness="1" CornerRadius="4">
+                            <TextBlock x:Name="WaiterHeaderText" Text="POS" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </Border>
                         <Border Width="96" BorderBrush="{StaticResource Blue}" BorderThickness="0,0,0,3" HorizontalAlignment="Left">
                             <TextBlock Text="Zal" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource Blue}" />
                         </Border>
@@ -57,7 +136,7 @@
                                             <TextBlock DockPanel.Dock="Bottom" Text="{Binding TotalText}" Foreground="{StaticResource Blue}" HorizontalAlignment="Right" FontWeight="Bold" />
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" />
-                                                <TextBlock Text="{Binding StateText}" Foreground="{StaticResource Muted}" Margin="0,5,0,0" />
+                                                <TextBlock Text="{Binding WaiterText}" Foreground="{StaticResource Muted}" Margin="0,5,0,0" />
                                             </StackPanel>
                                         </DockPanel>
                                     </Button>
@@ -76,8 +155,24 @@
                                         <DataTemplate>
                                             <Button Tag="{Binding}" Click="OpenTable" Style="{StaticResource Cell}" MinHeight="62" Margin="0,0,0,6">
                                                 <DockPanel>
-                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding TotalText}" Foreground="{StaticResource Blue}" VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding TotalText}" Foreground="{StaticResource Blue}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding WaiterName}" FontSize="12" Foreground="{StaticResource Muted}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Style.Triggers>
+                                                                        <Trigger Property="Text" Value="">
+                                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                                        </Trigger>
+                                                                        <Trigger Property="Text" Value="{x:Null}">
+                                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                                        </Trigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </StackPanel>
                                                 </DockPanel>
                                             </Button>
                                         </DataTemplate>
@@ -93,8 +188,8 @@
                 <Grid.RowDefinitions><RowDefinition Height="64"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                 <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="12,4,6,4">
                     <DockPanel>
-                        <Button DockPanel.Dock="Right" Click="ToggleHallMenu" Width="156" Height="52"
-                                AutomationProperties.Name="Zala qayıt" ToolTip="Zala qayıt">
+                        <Button x:Name="HallMenuCloseButton" DockPanel.Dock="Right" Click="ToggleHallMenu" Width="156" Height="52"
+                                AutomationProperties.Name="Geri qayıt" ToolTip="Geri qayıt">
                             <Image Source="Assets/promar-on.png" Width="130" />
                         </Button>
                         <TextBlock Text="Menyu" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -166,7 +261,7 @@
                         <Border Background="{StaticResource Header}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,2" Padding="10,6">
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock x:Name="OrderTitle" FontSize="20" FontWeight="SemiBold" />
-                                <TextBlock Text="Zal · Sifariş" FontSize="12" Foreground="{StaticResource Muted}" />
+                                <TextBlock x:Name="OrderSubtitle" Text="Zal · Sifariş" FontSize="12" Foreground="{StaticResource Muted}" />
                             </StackPanel>
                         </Border>
                         <Grid Grid.Row="1" Background="{StaticResource Canvas}" Margin="0,0,1,0">

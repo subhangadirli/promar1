@@ -10,18 +10,18 @@ internal static class EscPosReceipt
     private const int Columns = 42;
     private static readonly CultureInfo Azerbaijani = CultureInfo.GetCultureInfo("az-Latn-AZ");
 
-    public static byte[] Kitchen(Guid id, string table, IReadOnlyList<(PrintItemDto Item, bool Increment)> items, bool isAdditional)
+    public static byte[] Kitchen(Guid id, string table, IReadOnlyList<(PrintItemDto Item, bool Increment)> items, bool isAdditional, string? waiterName = null)
     {
-        var text = Header(id, table, isAdditional ? "Əlavə sifariş" : "Mətbəx sifarişi");
+        var text = Header(id, table, isAdditional ? "Əlavə sifariş" : "Mətbəx sifarişi", waiterName);
         foreach (var (item, increment) in items)
             AddLine(text, item.Name, $"{(increment ? "+" : "")}{item.Quantity} eded");
 
         return Wrap(text);
     }
 
-    public static byte[] Bill(Guid id, string table, OrderDto order)
+    public static byte[] Bill(Guid id, string table, OrderDto order, string? waiterName = null)
     {
-        var text = Header(id, table, "Müştəri hesabı");
+        var text = Header(id, table, "Müştəri hesabı", waiterName ?? order.WaiterName);
         foreach (var line in order.Lines)
             AddLine(text, $"{line.Quantity} × {line.Name}", Amount(line.Quantity * line.UnitPrice));
 
@@ -30,11 +30,14 @@ internal static class EscPosReceipt
         return Wrap(text);
     }
 
-    private static StringBuilder Header(Guid id, string table, string heading)
+    private static StringBuilder Header(Guid id, string table, string heading, string? waiterName = null)
     {
         // The receipt uses only printer-supported ASCII. ESC/POS encoding varies by model.
-        return new StringBuilder().Append("PROMAR  ").AppendLine(ToAscii(heading))
-            .AppendLine(ToAscii(table)).AppendLine($"No {id.ToString("N")[..10]}")
+        var builder = new StringBuilder().Append("PROMAR  ").AppendLine(ToAscii(heading))
+            .AppendLine(ToAscii(table));
+        if (!string.IsNullOrWhiteSpace(waiterName))
+            builder.Append("Ofisiant: ").AppendLine(ToAscii(waiterName));
+        return builder.AppendLine($"No {id.ToString("N")[..10]}")
             .Append('-', Columns).Append('\n');
     }
 

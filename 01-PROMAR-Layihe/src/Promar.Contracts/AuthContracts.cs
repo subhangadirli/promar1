@@ -11,3 +11,9 @@ public sealed record AuthUserDto(
     string AccessMode, string Login, string[] Permissions);
 
 public sealed record AuthSessionDto(string Token, DateTimeOffset ExpiresAt, AuthUserDto User);
+
+public sealed record PinLoginRequest(string Pin);
+
+public sealed record PosAuthStatusDto(bool StaffConfigured, int ActiveStaffCount);
+
+public sealed record PosSessionDto(string Token, DateTimeOffset ExpiresAt, PosStaffMemberDto User);

@@ -2,6 +2,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Promar.Contracts;
 
 namespace Promar.Pos.Wpf;
@@ -14,6 +15,7 @@ internal sealed class PosApi
     };
     private readonly Uri? _address;
     private string? _accessKey = Environment.GetEnvironmentVariable("PROMAR_POS_KEY");
+    private string? _sessionToken;
 
     public PosApi()
     {
@@ -24,6 +26,13 @@ internal sealed class PosApi
     }
 
     public void SetAccessKey(string value) => _accessKey = value;
+    public void SetSessionToken(string? token) => _sessionToken = string.IsNullOrWhiteSpace(token) ? null : token.Trim();
+    public void ClearSessionToken() => _sessionToken = null;
+
+    public Task<PosAuthStatusDto> AuthStatusAsync() => SendAsync<PosAuthStatusDto>(HttpMethod.Get, "/api/auth/status");
+    public Task<PosSessionDto> PinLoginAsync(string pin) => SendAsync<PosSessionDto>(HttpMethod.Post, "/api/auth/pin", new PinLoginRequest(pin));
+    public Task<PosStaffMemberDto> AuthMeAsync() => SendAsync<PosStaffMemberDto>(HttpMethod.Get, "/api/auth/me");
+    public Task LogoutAsync() => SendNoContentAsync(HttpMethod.Post, "/api/auth/logout");
 
     public async Task<Product[]> CatalogAsync() =>
         (await SendAsync<ProductDto[]>(HttpMethod.Get, "/api/catalog")).Select(dto => new Product(dto)).ToArray();
@@ -41,36 +50,83 @@ internal sealed class PosApi
         SendAsync<SaleDto>(HttpMethod.Post, $"/api/orders/{id}/checkout", new { paymentMethod, operationId });
     public Task<SyncResult> SyncAsync() => SendAsync<SyncResult>(HttpMethod.Post, "/api/sync");
 
-    private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body = null)
+    private HttpRequestMessage CreateRequest(HttpMethod method, string path, object? body)
     {
         if (_address is null)
             throw new InvalidOperationException("PROMAR_POS_URL yerli servis ünvanı olmalıdır.");
 
-        using var request = new HttpRequestMessage(method, new Uri(_address, path));
+        var request = new HttpRequestMessage(method, new Uri(_address, path));
         if (body is not null)
             request.Content = JsonContent.Create(body);
         if (!string.IsNullOrWhiteSpace(_accessKey) && !_accessKey.Contains('\r') && !_accessKey.Contains('\n'))
             request.Headers.Add("X-Promar-Key", _accessKey);
+        if (!string.IsNullOrWhiteSpace(_sessionToken) && !_sessionToken.Contains('\r') && !_sessionToken.Contains('\n'))
+            request.Headers.Add("X-Promar-Session", _sessionToken);
+        return request;
+    }
+
+    private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body = null)
+    {
+        using var request = CreateRequest(method, path, body);
         using var response = await _client.SendAsync(request);
         if (!response.IsSuccessStatusCode)
-            throw new PosResponseException(response.StatusCode);
+            await ThrowForErrorAsync(response);
         return await response.Content.ReadFromJsonAsync<T>()
             ?? throw new InvalidDataException("Servisdən boş cavab gəldi.");
     }
+
+    private async Task SendNoContentAsync(HttpMethod method, string path, object? body = null)
+    {
+        using var request = CreateRequest(method, path, body);
+        using var response = await _client.SendAsync(request);
+        if (!response.IsSuccessStatusCode)
+            await ThrowForErrorAsync(response);
+    }
+
+    private static async Task ThrowForErrorAsync(HttpResponseMessage response)
+    {
+        string? detail = null;
+        try
+        {
+            var raw = await response.Content.ReadAsStringAsync();
+            if (!string.IsNullOrWhiteSpace(raw))
+            {
+                using var document = JsonDocument.Parse(raw);
+                if (document.RootElement.ValueKind == JsonValueKind.Object)
+                {
+                    if (document.RootElement.TryGetProperty("detail", out var detailProp) && detailProp.ValueKind == JsonValueKind.String)
+                        detail = detailProp.GetString()?.Trim();
+                    else if (document.RootElement.TryGetProperty("message", out var messageProp) && messageProp.ValueKind == JsonValueKind.String)
+                        detail = messageProp.GetString()?.Trim();
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // Non-JSON error body; fall back to status message.
+        }
+
+        throw new PosResponseException(response.StatusCode, detail);
+    }
 }
 
-internal sealed class PosResponseException(HttpStatusCode status)
-    : Exception(status switch
-    {
-        HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "Servis açarı tələb olunur. Zal menyusunda açarı daxil edin.",
-        HttpStatusCode.Conflict => "Əməliyyat cari sifarişə uyğun gəlmir. Sifarişi yeniləyin.",
-        HttpStatusCode.BadRequest => "Servis əməliyyatı qəbul etmədi. Məlumatları yoxlayın.",
-        HttpStatusCode.NotFound => "Qeyd servisdə tapılmadı.",
-        _ => $"Servis xətası ({(int)status})."
-    })
+internal sealed class PosResponseException(HttpStatusCode status, string? detail = null)
+    : Exception(!string.IsNullOrWhiteSpace(detail)
+        ? detail.Trim()
+        : status switch
+        {
+            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "Servis açarı tələb olunur. Zal menyusunda açarı daxil edin.",
+            HttpStatusCode.TooManyRequests => "Çoxsaylı yanlış PIN cəhdi. Bir qədər sonra yenidən yoxlayın.",
+            HttpStatusCode.Conflict => "Əməliyyat cari sifarişə uyğun gəlmir. Sifarişi yeniləyin.",
+            HttpStatusCode.BadRequest => "Servis əməliyyatı qəbul etmədi. Məlumatları yoxlayın.",
+            HttpStatusCode.NotFound => "Qeyd servisdə tapılmadı.",
+            _ => $"Servis xətası ({(int)status})."
+        })
 {
-    public bool Rejected => (int)status is >= 400 and < 500;
-    public bool TerminalRejection => status is HttpStatusCode.BadRequest or HttpStatusCode.NotFound or HttpStatusCode.Conflict;
+    public HttpStatusCode StatusCode { get; } = status;
+    public bool HasServerDetail { get; } = !string.IsNullOrWhiteSpace(detail);
+    public bool Rejected => (int)StatusCode is >= 400 and < 500;
+    public bool TerminalRejection => StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.NotFound or HttpStatusCode.Conflict;
 }
 
 internal sealed record Product(ProductDto Contract)
@@ -84,14 +140,15 @@ internal sealed record Product(ProductDto Contract)
     public string PriceText => PosAmount.Format(Contract.Price);
 }
 
-internal sealed record Table(int Id, string Name, decimal Total, int LineCount = 0)
+internal sealed record Table(int Id, string Name, decimal Total, int LineCount = 0, Guid? WaiterId = null, string? WaiterName = null)
 {
     public bool HasOrder => LineCount > 0 || Total > 0;
     public string StateText => HasOrder ? "Açıq" : "Boş";
+    public string WaiterText => string.IsNullOrWhiteSpace(WaiterName) ? StateText : $"{StateText} · {WaiterName}";
     public string TotalText => HasOrder ? PosAmount.Format(Total) : "";
 }
 
-internal sealed record Order(int TableId, OrderLine[] Lines, decimal Total);
+internal sealed record Order(int TableId, OrderLine[] Lines, decimal Total, Guid? WaiterId = null, string? WaiterName = null);
 internal sealed record OrderLine(Guid ProductId, string Name, int Quantity, int SentQuantity, decimal UnitPrice)
 {
     public string UnitPriceText => PosAmount.Format(UnitPrice, false);

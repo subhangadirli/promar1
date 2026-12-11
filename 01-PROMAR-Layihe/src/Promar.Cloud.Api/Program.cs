@@ -227,8 +227,11 @@ static async Task<IResult> GetSales(DateTimeOffset? from, DateTimeOffset? to, in
 
 static async Task<IResult> SaveSale(SaleDto sale, PostgresStore store, CancellationToken ct)
 {
+    var waiterName = sale.WaiterName?.Trim();
     if (sale.Id == Guid.Empty || sale.TableId < 1 || sale.ClosedAt == default || !IsMoney(sale.Total) ||
         sale.PaymentMethod is not ("cash" or "card") || sale.Lines is not { Length: > 0 and <= 500 } ||
+        (sale.WaiterId.HasValue && sale.WaiterId.Value == Guid.Empty) ||
+        (waiterName is not null && (waiterName.Length > 100 || waiterName.Any(char.IsControl))) ||
         sale.Lines.Any(line => line is null || line.ProductId == Guid.Empty ||
             line.Name is not { Length: > 0 and <= 140 } || line.Name.Any(char.IsControl) ||
             line.Quantity is < 1 or > 10000 || !IsMoney(line.UnitPrice)) ||
@@ -237,7 +240,11 @@ static async Task<IResult> SaveSale(SaleDto sale, PostgresStore store, Cancellat
         return Results.BadRequest(new { message = "Satışın məlumatı və ya yekun məbləği düzgün deyil." });
     }
 
-    sale = sale with { ClosedAt = sale.ClosedAt.ToUniversalTime() };
+    sale = sale with
+    {
+        ClosedAt = sale.ClosedAt.ToUniversalTime(),
+        WaiterName = string.IsNullOrEmpty(waiterName) ? null : waiterName
+    };
     return await store.AddSaleAsync(sale, ct) switch
     {
         SaleWriteResult.Added => Results.Created("/api/sales", new { sale.Id, duplicate = false }),

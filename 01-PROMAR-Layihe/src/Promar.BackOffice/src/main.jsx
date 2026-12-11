@@ -360,7 +360,7 @@ function Sales({ currentUser, fallbackNav }) {
 
   const sales = [...items]
     .filter(sale => {
-      const text = `${saleNumber(sale)} Masa ${sale.tableId} ${paymentText(sale.paymentMethod)}`;
+      const text = `${saleNumber(sale)} Masa ${sale.tableId} ${sale.waiterName ?? ""} ${paymentText(sale.paymentMethod)}`;
       return localText(text).includes(localText(query.trim()));
     })
     .sort((left, right) => Date.parse(right.closedAt) - Date.parse(left.closedAt));
@@ -370,7 +370,7 @@ function Sales({ currentUser, fallbackNav }) {
   return (
     <section className="workspace" aria-label="Satışlar">
       <div className="toolbar">
-        <Search value={query} onChange={setQuery} label="Çek, masa və ya ödəniş növü" />
+        <Search value={query} onChange={setQuery} label="Çek, masa, ofisiant və ya ödəniş növü" />
         <button className="icon-btn" type="button" onClick={reload} disabled={loading} title="Satışları yenilə" aria-label="Satışları yenilə">
           <Icon name="refresh" />
         </button>
@@ -383,6 +383,7 @@ function Sales({ currentUser, fallbackNav }) {
               <tr>
                 <th>Tarix / saat</th>
                 <th>Masa</th>
+                <th>Ofisiant</th>
                 <th>Ödəniş</th>
                 <th className="numeric">Məbləğ · AZN</th>
               </tr>
@@ -398,13 +399,14 @@ function Sales({ currentUser, fallbackNav }) {
                 >
                   <td><time dateTime={sale.closedAt}>{dateTime.format(new Date(sale.closedAt))}</time></td>
                   <td>Masa {sale.tableId}</td>
+                  <td>{sale.waiterName || "—"}</td>
                   <td>{paymentText(sale.paymentMethod)}</td>
                   <td className="numeric">{amountText(sale.total)}</td>
                 </tr>
               ))}
               {!sales.length && !loading ? (
                 <tr>
-                  <td colSpan="4" className="empty">{error ? "Siyahı əlçatan deyil." : "Satış tapılmadı."}</td>
+                  <td colSpan="5" className="empty">{error ? "Siyahı əlçatan deyil." : "Satış tapılmadı."}</td>
                 </tr>
               ) : null}
             </tbody>
@@ -416,7 +418,10 @@ function Sales({ currentUser, fallbackNav }) {
               <header className="sale-detail-head">
                 <h2>Çek · Masa {current.tableId}</h2>
                 <p className="receipt-id" title={saleNumber(current)}>{saleNumber(current)}</p>
-                <p>{dateTime.format(new Date(current.closedAt))} · {paymentText(current.paymentMethod)}</p>
+                <p>
+                  {dateTime.format(new Date(current.closedAt))} · {paymentText(current.paymentMethod)}
+                  {current.waiterName ? ` · Ofisiant: ${current.waiterName}` : ""}
+                </p>
               </header>
               <div className="table-scroll">
                 <table>

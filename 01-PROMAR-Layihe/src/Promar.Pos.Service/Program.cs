@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using Promar.Contracts;
 using Promar.Pos.Service;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -19,6 +20,7 @@ if (OperatingSystem.IsWindows())
     builder.Services.AddWindowsService(service => service.ServiceName = "PROMAR POS");
 builder.Services.AddSingleton(options);
 builder.Services.AddSingleton<PosStore>();
+builder.Services.AddSingleton(_ => new PinRateLimiter(maxFailures: 6, windowMinutes: 5));
 builder.Services.AddSingleton<PrinterTransport>();
 builder.Services.AddHostedService<PrintWorker>();
 builder.Services.AddHttpClient("promar-cloud", client => client.Timeout = TimeSpan.FromSeconds(12))
@@ -63,14 +65,67 @@ app.Use(async (context, next) =>
 
 var api = app.MapGroup("/api");
 api.MapGet("/health", () => new { status = "ready", database = "sqlite" });
+api.MapGet("/auth/status", (PosStore store) => store.ReadAuthStatus());
+api.MapPost("/auth/pin", (PinLoginRequest request, HttpContext http, PosStore store, PinRateLimiter limiter) =>
+{
+    const string bucket = "pos-terminal-pin";
+    if (limiter.IsBlocked(bucket, out var retryAfter))
+    {
+        http.Response.Headers.RetryAfter = retryAfter.ToString();
+        return Results.Problem(statusCode: StatusCodes.Status429TooManyRequests,
+            detail: $"Çoxsaylı yanlış PIN cəhdi. {retryAfter} saniyə sonra yenidən yoxlayın.");
+    }
+
+    var pin = request.Pin?.Trim() ?? "";
+    var session = store.AuthenticatePin(pin);
+    if (session is null)
+    {
+        limiter.RecordFailure(bucket);
+        return Results.Problem(statusCode: StatusCodes.Status401Unauthorized,
+            detail: "PIN kod yanlışdır və ya hesab aktiv deyil.");
+    }
+
+    limiter.Reset(bucket);
+    return Results.Ok(session);
+});
+api.MapGet("/auth/me", (HttpContext http, PosStore store) =>
+{
+    var token = ExtractPosToken(http.Request);
+    var user = store.ValidatePosSession(token);
+    return user is not null
+        ? Results.Ok(user)
+        : Results.Problem(statusCode: StatusCodes.Status401Unauthorized, detail: "Aktiv ofisiant sessiyası yoxdur.");
+});
+api.MapPost("/auth/logout", (HttpContext http, PosStore store) =>
+{
+    store.DeletePosSession(ExtractPosToken(http.Request));
+    return Results.NoContent();
+});
+
 api.MapGet("/catalog", (PosStore store) => store.ReadCatalog());
 api.MapGet("/staff", (PosStore store) => store.ReadStaff());
 api.MapGet("/tables", (PosStore store) => store.ReadTables());
 api.MapGet("/orders/{tableId:int}", (int tableId, PosStore store) => store.ReadOrder(tableId));
-api.MapPost("/orders/{tableId:int}/items", (int tableId, ChangeItemRequest request, PosStore store) => store.ChangeItem(tableId, request));
-api.MapPost("/orders/{tableId:int}/kitchen", (int tableId, PosStore store, PrinterTransport printer) => store.QueueKitchen(tableId, printer.KitchenConfigured));
-api.MapPost("/orders/{tableId:int}/bill", (int tableId, PosStore store, PrinterTransport printer) => store.QueueBill(tableId, printer.BillConfigured));
-api.MapPost("/orders/{tableId:int}/checkout", (int tableId, CheckoutRequest request, PosStore store) => store.Checkout(tableId, request));
+api.MapPost("/orders/{tableId:int}/items", (int tableId, ChangeItemRequest request, HttpContext http, PosStore store) =>
+{
+    var actor = ResolveActor(http, store, requireIfStaffConfigured: true);
+    return store.ChangeItem(tableId, request, actor);
+});
+api.MapPost("/orders/{tableId:int}/kitchen", (int tableId, HttpContext http, PosStore store, PrinterTransport printer) =>
+{
+    var actor = ResolveActor(http, store, requireIfStaffConfigured: true);
+    return store.QueueKitchen(tableId, printer.KitchenConfigured, actor);
+});
+api.MapPost("/orders/{tableId:int}/bill", (int tableId, HttpContext http, PosStore store, PrinterTransport printer) =>
+{
+    var actor = ResolveActor(http, store, requireIfStaffConfigured: true);
+    return store.QueueBill(tableId, printer.BillConfigured, actor);
+});
+api.MapPost("/orders/{tableId:int}/checkout", (int tableId, CheckoutRequest request, HttpContext http, PosStore store) =>
+{
+    var actor = ResolveActor(http, store, requireIfStaffConfigured: true);
+    return store.Checkout(tableId, request, actor);
+});
 api.MapGet("/print-jobs", (PosStore store) => store.ReadPrintJobs());
 api.MapPost("/print-jobs/{id:guid}/retry", (Guid id, PosStore store, PrinterTransport printer) => store.RetryPrint(id, printer.IsConfigured));
 api.MapPost("/print-jobs/{id:guid}/reprint", (Guid id, ReprintRequest request, PosStore store, PrinterTransport printer) => store.ReprintUncertain(id, request, printer.IsConfigured));
@@ -80,6 +135,39 @@ api.MapPost("/sales/{id:guid}/retry-sync", (Guid id, PosStore store) => store.Re
 api.MapPost("/sync", (SyncCoordinator coordinator, CancellationToken cancellationToken) => coordinator.RefreshAsync(cancellationToken));
 
 app.Run();
+
+static string? ExtractPosToken(HttpRequest request)
+{
+    var sessionHeader = request.Headers["X-Promar-Session"];
+    if (sessionHeader.Count == 1 && !string.IsNullOrWhiteSpace(sessionHeader[0]))
+        return sessionHeader[0]!.Trim();
+
+    var authHeader = request.Headers.Authorization;
+    if (authHeader.Count == 1 && authHeader[0] is { } bearer &&
+        bearer.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+    {
+        var token = bearer["Bearer ".Length..].Trim();
+        if (!string.IsNullOrEmpty(token))
+            return token;
+    }
+
+    return null;
+}
+
+static PosStaffMemberDto? ResolveActor(HttpContext http, PosStore store, bool requireIfStaffConfigured)
+{
+    var token = ExtractPosToken(http.Request);
+    if (token is not null)
+    {
+        return store.ValidatePosSession(token)
+            ?? throw new PosException(StatusCodes.Status401Unauthorized, "Ofisiant sessiyası bitib və ya etibarsızdır. PIN ilə daxil olun.");
+    }
+
+    if (requireIfStaffConfigured && store.HasActiveStaff())
+        throw new PosException(StatusCodes.Status401Unauthorized, "Bu əməliyyat üçün ofisiant PIN girişi tələb olunur.");
+
+    return null;
+}
 
 static bool MatchesKey(string? supplied, string expected)
 {

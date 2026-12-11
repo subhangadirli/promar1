@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Promar.Contracts;
@@ -7,6 +9,7 @@ namespace Promar.Pos.Service;
 internal sealed class PosStore(PosOptions options) : IDisposable
 {
     private const int MaxOrderLines = 500;
+    private static readonly TimeSpan PosSessionLifetime = TimeSpan.FromHours(8);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly string _path = options.ResolveDatabasePath();
     private FileStream? _instanceLock;
@@ -76,6 +79,19 @@ internal sealed class PosStore(PosOptions options) : IDisposable
                 pin_hash TEXT NOT NULL,
                 active INTEGER NOT NULL CHECK (active IN (0, 1))
             );
+            CREATE TABLE IF NOT EXISTS pos_sessions (
+                token_hash TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL REFERENCES pos_users(user_id) ON DELETE CASCADE,
+                created_at INTEGER NOT NULL,
+                expires_at INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS table_orders (
+                table_id INTEGER PRIMARY KEY REFERENCES pos_tables(id),
+                waiter_id TEXT,
+                waiter_name TEXT,
+                opened_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS ix_pos_sessions_expires ON pos_sessions(expires_at);
             CREATE INDEX IF NOT EXISTS ix_print_jobs_status ON print_jobs(status, kind, available_at);
             CREATE INDEX IF NOT EXISTS ix_sales_cloud_sent_at ON sales(cloud_sent_at);
             """))
@@ -123,14 +139,23 @@ internal sealed class PosStore(PosOptions options) : IDisposable
     {
         using var connection = Open();
         using var select = Command(connection, null, """
-            SELECT t.id, t.name, COALESCE(SUM(l.quantity * l.unit_price_cents), 0), COUNT(l.product_id)
-            FROM pos_tables t LEFT JOIN order_lines l ON l.table_id = t.id
-            GROUP BY t.id, t.name ORDER BY t.id;
+            SELECT t.id, t.name, COALESCE(SUM(l.quantity * l.unit_price_cents), 0), COUNT(l.product_id),
+                   o.waiter_id, o.waiter_name
+            FROM pos_tables t
+            LEFT JOIN order_lines l ON l.table_id = t.id
+            LEFT JOIN table_orders o ON o.table_id = t.id
+            GROUP BY t.id, t.name, o.waiter_id, o.waiter_name
+            ORDER BY t.id;
             """);
         using var reader = select.ExecuteReader();
         var tables = new List<TableDto>();
         while (reader.Read())
-            tables.Add(new TableDto(reader.GetInt32(0), reader.GetString(1), Money.FromCents(reader.GetInt64(2)), reader.GetInt32(3)));
+        {
+            var waiterId = reader.IsDBNull(4) ? (Guid?)null : Guid.Parse(reader.GetString(4));
+            var waiterName = reader.IsDBNull(5) ? null : reader.GetString(5);
+            tables.Add(new TableDto(reader.GetInt32(0), reader.GetString(1), Money.FromCents(reader.GetInt64(2)),
+                reader.GetInt32(3), waiterId, waiterName));
+        }
 
         return tables;
     }
@@ -142,7 +167,7 @@ internal sealed class PosStore(PosOptions options) : IDisposable
         return ViewOrder(connection, null, tableId);
     }
 
-    public OrderDto ChangeItem(int tableId, ChangeItemRequest request)
+    public OrderDto ChangeItem(int tableId, ChangeItemRequest request, PosStaffMemberDto? actor = null)
     {
         if (request.ProductId == Guid.Empty || request.Delta is 0 or < -999 or > 999)
             throw new PosException(400, "Məhsul və say dəyişikliyi düzgün göstərilməlidir.");
@@ -177,14 +202,24 @@ internal sealed class PosStore(PosOptions options) : IDisposable
             update.ExecuteNonQuery();
         }
 
-        var order = ViewOrder(connection, transaction, tableId);
         if (request.Delta > 0)
+            EnsureTableOrderAttribution(connection, transaction, tableId, actor);
+
+        var order = ViewOrder(connection, transaction, tableId);
+        if (order.Lines.Count == 0)
+        {
+            ClearTableOrderAttribution(connection, transaction, tableId);
+            order = order with { WaiterId = null, WaiterName = null };
+        }
+        else if (request.Delta > 0)
+        {
             RequirePostableOrder(order);
+        }
         transaction.Commit();
         return order;
     }
 
-    public PrintResultDto QueueKitchen(int tableId, bool printerConfigured)
+    public PrintResultDto QueueKitchen(int tableId, bool printerConfigured, PosStaffMemberDto? actor = null)
     {
         using var connection = Open();
         using var transaction = connection.BeginTransaction(deferred: false);
@@ -195,9 +230,11 @@ internal sealed class PosStore(PosOptions options) : IDisposable
         if (additions.Length == 0)
             return new PrintResultDto(null, [], "noChanges");
 
+        var (_, waiterName) = ReadTableAttribution(connection, transaction, tableId);
         var id = Guid.NewGuid();
         var isAdditional = lines.Any(line => line.SentQuantity > 0);
-        InsertPrint(connection, transaction, id, "kitchen", tableId, EscPosReceipt.Kitchen(id, tableName, additions, isAdditional),
+        InsertPrint(connection, transaction, id, "kitchen", tableId,
+            EscPosReceipt.Kitchen(id, tableName, additions, isAdditional, waiterName ?? actor?.EmployeeName),
             printerConfigured ? "queued" : "unconfigured");
 
         using (var update = Command(connection, transaction, """
@@ -210,7 +247,7 @@ internal sealed class PosStore(PosOptions options) : IDisposable
         return new PrintResultDto(id, additions.Select(addition => addition.Item).ToArray(), printerConfigured ? "queued" : "printerUnavailable");
     }
 
-    public PrintResultDto QueueBill(int tableId, bool printerConfigured)
+    public PrintResultDto QueueBill(int tableId, bool printerConfigured, PosStaffMemberDto? actor = null)
     {
         using var connection = Open();
         using var transaction = connection.BeginTransaction(deferred: false);
@@ -220,7 +257,8 @@ internal sealed class PosStore(PosOptions options) : IDisposable
             throw new PosException(409, "Boş sifariş üçün hesab çap edilə bilməz.");
 
         var id = Guid.NewGuid();
-        InsertPrint(connection, transaction, id, "bill", tableId, EscPosReceipt.Bill(id, tableName, order),
+        InsertPrint(connection, transaction, id, "bill", tableId,
+            EscPosReceipt.Bill(id, tableName, order, order.WaiterName ?? actor?.EmployeeName),
             printerConfigured ? "queued" : "unconfigured");
         transaction.Commit();
 
@@ -228,7 +266,7 @@ internal sealed class PosStore(PosOptions options) : IDisposable
         return new PrintResultDto(id, items, printerConfigured ? "queued" : "printerUnavailable");
     }
 
-    public SaleDto Checkout(int tableId, CheckoutRequest request)
+    public SaleDto Checkout(int tableId, CheckoutRequest request, PosStaffMemberDto? actor = null)
     {
         if (request.OperationId == Guid.Empty || request.PaymentMethod is not ("cash" or "card"))
             throw new PosException(400, "Əməliyyat ID-si və nağd və ya kart ödənişi tələb olunur.");
@@ -254,14 +292,18 @@ internal sealed class PosStore(PosOptions options) : IDisposable
             throw new PosException(409, "Boş sifariş bağlana bilməz.");
         RequirePostableOrder(order);
 
+        var waiterId = order.WaiterId ?? actor?.UserId;
+        var waiterName = order.WaiterName ?? actor?.EmployeeName;
         var sale = new SaleDto(request.OperationId, tableId, DateTimeOffset.UtcNow, order.Total, request.PaymentMethod,
-            order.Lines.Select(line => new SaleLineDto(line.ProductId, line.Name, line.Quantity, line.UnitPrice)).ToArray());
+            order.Lines.Select(line => new SaleLineDto(line.ProductId, line.Name, line.Quantity, line.UnitPrice)).ToArray(),
+            waiterId, waiterName);
 
         using (var insert = Command(connection, transaction, "INSERT INTO sales (id, table_id, body) VALUES ($id, $table, $body);",
                    ("$id", operation), ("$table", tableId), ("$body", JsonSerializer.Serialize(sale, JsonOptions))))
             insert.ExecuteNonQuery();
         using (var clear = Command(connection, transaction, "DELETE FROM order_lines WHERE table_id = $table;", ("$table", tableId)))
             clear.ExecuteNonQuery();
+        ClearTableOrderAttribution(connection, transaction, tableId);
 
         transaction.Commit();
         return sale;
@@ -359,25 +401,29 @@ internal sealed class PosStore(PosOptions options) : IDisposable
 
         using var connection = Open();
         using var transaction = connection.BeginTransaction(deferred: false);
-        using (var clearUsers = Command(connection, transaction, "DELETE FROM pos_users;"))
-            clearUsers.ExecuteNonQuery();
-        using (var clearRoles = Command(connection, transaction, "DELETE FROM pos_roles;"))
-            clearRoles.ExecuteNonQuery();
 
         foreach (var role in normalizedRoles)
         {
-            using var insert = Command(connection, transaction, """
-                INSERT INTO pos_roles (id, name, permissions) VALUES ($id, $name, $permissions);
+            using var upsertRole = Command(connection, transaction, """
+                INSERT INTO pos_roles (id, name, permissions) VALUES ($id, $name, $permissions)
+                ON CONFLICT(id) DO UPDATE SET name = excluded.name, permissions = excluded.permissions;
                 """, ("$id", role.Id.ToString()), ("$name", role.Name),
                 ("$permissions", JsonSerializer.Serialize(role.Permissions, JsonOptions)));
-            insert.ExecuteNonQuery();
+            upsertRole.ExecuteNonQuery();
         }
 
         foreach (var user in snapshot.Users)
         {
-            using var insert = Command(connection, transaction, """
+            using var upsertUser = Command(connection, transaction, """
                 INSERT INTO pos_users (user_id, employee_id, employee_name, role_id, role_name, pin_hash, active)
-                VALUES ($userId, $employeeId, $employeeName, $roleId, $roleName, $pinHash, $active);
+                VALUES ($userId, $employeeId, $employeeName, $roleId, $roleName, $pinHash, $active)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    employee_id = excluded.employee_id,
+                    employee_name = excluded.employee_name,
+                    role_id = excluded.role_id,
+                    role_name = excluded.role_name,
+                    pin_hash = excluded.pin_hash,
+                    active = excluded.active;
                 """,
                 ("$userId", user.UserId.ToString()),
                 ("$employeeId", user.EmployeeId.ToString()),
@@ -386,10 +432,156 @@ internal sealed class PosStore(PosOptions options) : IDisposable
                 ("$roleName", user.RoleName.Trim()),
                 ("$pinHash", user.PinHash),
                 ("$active", user.Active ? 1 : 0));
-            insert.ExecuteNonQuery();
+            upsertUser.ExecuteNonQuery();
+        }
+
+        // Remove stale users (preserving active sessions for unchanged active users) and revoke inactive sessions.
+        var existingUserIds = new List<string>();
+        using (var selectUsers = Command(connection, transaction, "SELECT user_id FROM pos_users;"))
+        using (var reader = selectUsers.ExecuteReader())
+        {
+            while (reader.Read())
+                existingUserIds.Add(reader.GetString(0));
+        }
+        foreach (var existingId in existingUserIds)
+        {
+            if (!Guid.TryParse(existingId, out var parsed) || !userIds.Contains(parsed))
+            {
+                using var deleteUser = Command(connection, transaction, "DELETE FROM pos_users WHERE user_id = $id;", ("$id", existingId));
+                deleteUser.ExecuteNonQuery();
+            }
+        }
+
+        using (var revokeInactive = Command(connection, transaction, """
+            DELETE FROM pos_sessions
+            WHERE user_id IN (SELECT user_id FROM pos_users WHERE active = 0);
+            """))
+            revokeInactive.ExecuteNonQuery();
+
+        var existingRoleIds = new List<string>();
+        using (var selectRoles = Command(connection, transaction, "SELECT id FROM pos_roles;"))
+        using (var reader = selectRoles.ExecuteReader())
+        {
+            while (reader.Read())
+                existingRoleIds.Add(reader.GetString(0));
+        }
+        foreach (var existingRoleId in existingRoleIds)
+        {
+            if (!Guid.TryParse(existingRoleId, out var parsed) || !roleIds.Contains(parsed))
+            {
+                using var deleteRole = Command(connection, transaction, "DELETE FROM pos_roles WHERE id = $id;", ("$id", existingRoleId));
+                deleteRole.ExecuteNonQuery();
+            }
         }
 
         transaction.Commit();
+    }
+
+    public PosAuthStatusDto ReadAuthStatus()
+    {
+        using var connection = Open();
+        using var count = Command(connection, null, "SELECT COUNT(*) FROM pos_users WHERE active = 1;");
+        var activeCount = Convert.ToInt32(count.ExecuteScalar());
+        return new PosAuthStatusDto(activeCount > 0, activeCount);
+    }
+
+    public bool HasActiveStaff() => ReadAuthStatus().StaffConfigured;
+
+    public PosStaffMemberDto? VerifyPinStaff(string pin)
+    {
+        if (string.IsNullOrEmpty(pin) || pin.Length is < 4 or > 8 || pin.Any(ch => ch is < '0' or > '9'))
+            return null;
+
+        using var connection = Open();
+        using var select = Command(connection, null, """
+            SELECT u.user_id, u.employee_id, u.employee_name, u.role_id, u.role_name, r.permissions, u.pin_hash
+            FROM pos_users u
+            JOIN pos_roles r ON r.id = u.role_id
+            WHERE u.active = 1;
+            """);
+        using var reader = select.ExecuteReader();
+        PosStaffMemberDto? matched = null;
+        while (reader.Read())
+        {
+            if (SecretHash.Verify(pin, reader.GetString(6)) && matched is null)
+            {
+                var permissions = JsonSerializer.Deserialize<string[]>(reader.GetString(5), JsonOptions) ?? [];
+                matched = new PosStaffMemberDto(
+                    Guid.Parse(reader.GetString(0)),
+                    Guid.Parse(reader.GetString(1)),
+                    reader.GetString(2),
+                    Guid.Parse(reader.GetString(3)),
+                    reader.GetString(4),
+                    permissions,
+                    true);
+            }
+        }
+        return matched;
+    }
+
+    public PosSessionDto? AuthenticatePin(string pin)
+    {
+        var staff = VerifyPinStaff(pin);
+        if (staff is null)
+            return null;
+
+        var now = DateTimeOffset.UtcNow;
+        var expiresAt = now.Add(PosSessionLifetime);
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            .Replace('+', '-').Replace('/', '_').TrimEnd('=');
+
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        using (var cleanup = Command(connection, transaction, "DELETE FROM pos_sessions WHERE expires_at <= $now;", ("$now", now.ToUnixTimeMilliseconds())))
+            cleanup.ExecuteNonQuery();
+        using (var insert = Command(connection, transaction, """
+            INSERT INTO pos_sessions (token_hash, user_id, created_at, expires_at)
+            VALUES ($hash, $userId, $created, $expires);
+            """, ("$hash", HashToken(token)), ("$userId", staff.UserId.ToString()),
+            ("$created", now.ToUnixTimeMilliseconds()), ("$expires", expiresAt.ToUnixTimeMilliseconds())))
+            insert.ExecuteNonQuery();
+        transaction.Commit();
+
+        return new PosSessionDto(token, expiresAt, staff);
+    }
+
+    public PosStaffMemberDto? ValidatePosSession(string? token)
+    {
+        if (string.IsNullOrWhiteSpace(token) || token.Length > 256)
+            return null;
+
+        using var connection = Open();
+        using var select = Command(connection, null, """
+            SELECT u.user_id, u.employee_id, u.employee_name, u.role_id, u.role_name, r.permissions
+            FROM pos_sessions s
+            JOIN pos_users u ON u.user_id = s.user_id
+            JOIN pos_roles r ON r.id = u.role_id
+            WHERE s.token_hash = $hash AND s.expires_at > $now AND u.active = 1
+            LIMIT 1;
+            """, ("$hash", HashToken(token)), ("$now", UnixNow()));
+        using var reader = select.ExecuteReader();
+        if (!reader.Read())
+            return null;
+
+        var permissions = JsonSerializer.Deserialize<string[]>(reader.GetString(5), JsonOptions) ?? [];
+        return new PosStaffMemberDto(
+            Guid.Parse(reader.GetString(0)),
+            Guid.Parse(reader.GetString(1)),
+            reader.GetString(2),
+            Guid.Parse(reader.GetString(3)),
+            reader.GetString(4),
+            permissions,
+            true);
+    }
+
+    public void DeletePosSession(string? token)
+    {
+        if (string.IsNullOrWhiteSpace(token) || token.Length > 256)
+            return;
+
+        using var connection = Open();
+        using var delete = Command(connection, null, "DELETE FROM pos_sessions WHERE token_hash = $hash;", ("$hash", HashToken(token)));
+        delete.ExecuteNonQuery();
     }
 
     internal IReadOnlyList<SaleDto> PendingSales()
@@ -732,10 +924,47 @@ internal sealed class PosStore(PosOptions options) : IDisposable
     private static OrderDto ViewOrder(SqliteConnection connection, SqliteTransaction? transaction, int tableId)
     {
         var lines = ReadLines(connection, transaction, tableId);
+        var (waiterId, waiterName) = ReadTableAttribution(connection, transaction, tableId);
         return new OrderDto(tableId, lines.Select(line => new OrderLineDto(line.ProductId, line.Name, line.Quantity,
             line.SentQuantity, Money.FromCents(line.PriceCents))).ToArray(),
-            Money.FromCents(lines.Sum(line => line.Quantity * line.PriceCents)));
+            Money.FromCents(lines.Sum(line => line.Quantity * line.PriceCents)),
+            waiterId, waiterName);
     }
+
+    private static (Guid? WaiterId, string? WaiterName) ReadTableAttribution(SqliteConnection connection, SqliteTransaction? transaction, int tableId)
+    {
+        using var select = Command(connection, transaction,
+            "SELECT waiter_id, waiter_name FROM table_orders WHERE table_id = $table;", ("$table", tableId));
+        using var reader = select.ExecuteReader();
+        if (!reader.Read())
+            return (null, null);
+
+        var waiterId = reader.IsDBNull(0) ? (Guid?)null : Guid.Parse(reader.GetString(0));
+        var waiterName = reader.IsDBNull(1) ? null : reader.GetString(1);
+        return (waiterId, waiterName);
+    }
+
+    private static void EnsureTableOrderAttribution(SqliteConnection connection, SqliteTransaction transaction, int tableId, PosStaffMemberDto? actor)
+    {
+        if (actor is null)
+            return;
+
+        using var insert = Command(connection, transaction, """
+            INSERT OR IGNORE INTO table_orders (table_id, waiter_id, waiter_name, opened_at)
+            VALUES ($table, $waiterId, $waiterName, $now);
+            """, ("$table", tableId), ("$waiterId", actor.UserId.ToString()),
+            ("$waiterName", actor.EmployeeName), ("$now", UnixNow()));
+        insert.ExecuteNonQuery();
+    }
+
+    private static void ClearTableOrderAttribution(SqliteConnection connection, SqliteTransaction transaction, int tableId)
+    {
+        using var clear = Command(connection, transaction, "DELETE FROM table_orders WHERE table_id = $table;", ("$table", tableId));
+        clear.ExecuteNonQuery();
+    }
+
+    private static string HashToken(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     private static void InsertPrint(SqliteConnection connection, SqliteTransaction transaction, Guid id, string kind, int tableId, byte[] payload, string status)
     {

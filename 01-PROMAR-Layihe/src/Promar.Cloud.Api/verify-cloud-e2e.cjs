@@ -200,10 +200,11 @@ async function main() {
       await eventually(async () => (await fetch(`${posUrl}/api/health`)).ok, 'POS Service health');
     }
 
-    async function api(baseUrl, url, { method = 'GET', key, token, cookie, headers: extraHeaders, body, code = 200, raw = false } = {}) {
+    async function api(baseUrl, url, { method = 'GET', key, token, session, cookie, headers: extraHeaders, body, code = 200, raw = false } = {}) {
       const headers = { 'Content-Type': 'application/json', ...(extraHeaders || {}) };
       if (key) headers['X-Promar-Key'] = key;
       if (token) headers.Authorization = `Bearer ${token}`;
+      if (session) headers['X-Promar-Session'] = session;
       if (cookie) headers.Cookie = cookie;
       const response = await fetch(baseUrl + url, {
         method,
@@ -474,28 +475,44 @@ async function main() {
       posDb.close();
     }
 
-    await api(posUrl, '/api/orders/3/items', { method: 'POST', key: localKey, body: { productId: kabab.id, delta: 2 } });
-    await api(posUrl, '/api/orders/3/items', { method: 'POST', key: localKey, body: { productId: ayran.id, delta: 1 } });
-    const kitchenJob = await api(posUrl, '/api/orders/3/kitchen', { method: 'POST', key: localKey });
+    // 4b. POS waiter PIN login, table attribution, order, kitchen print, checkout, and waiterId cloud sync.
+    await api(posUrl, '/api/orders/3/items', { method: 'POST', key: localKey, body: { productId: kabab.id, delta: 1 }, code: 401 });
+    const waiterPin = await api(posUrl, '/api/auth/pin', { method: 'POST', key: localKey, body: { pin: '1234' } });
+    assert.equal(waiterPin.user.userId, userWaiter.id);
+    assert.equal(waiterPin.user.employeeName, 'Elvin Məmmədov');
+    const posSession = waiterPin.token;
+
+    await api(posUrl, '/api/orders/3/items', { method: 'POST', key: localKey, session: posSession, body: { productId: kabab.id, delta: 2 } });
+    await api(posUrl, '/api/orders/3/items', { method: 'POST', key: localKey, session: posSession, body: { productId: ayran.id, delta: 1 } });
+    const table3 = (await api(posUrl, '/api/tables', { key: localKey, session: posSession })).find(t => t.id === 3);
+    assert.equal(table3.waiterId, userWaiter.id);
+    assert.equal(table3.waiterName, 'Elvin Məmmədov');
+
+    const kitchenJob = await api(posUrl, '/api/orders/3/kitchen', { method: 'POST', key: localKey, session: posSession });
     assert.equal(kitchenJob.status, 'queued');
     assert.deepEqual(kitchenJob.items, [{ name: 'Lülə kabab', quantity: 2 }]);
     await eventually(() => kitchenReceipts.length === 1, 'kitchen receipt printed');
+    assert.match(kitchenReceipts[0].toString('ascii'), /Ofisiant: Elvin/);
 
     const operationId = randomUUID();
     const sale = await api(posUrl, '/api/orders/3/checkout', {
-      method: 'POST', key: localKey, body: { paymentMethod: 'card', operationId }
+      method: 'POST', key: localKey, session: posSession, body: { paymentMethod: 'card', operationId }
     });
     assert.equal(sale.total, 23.00);
+    assert.equal(sale.waiterId, userWaiter.id);
+    assert.equal(sale.waiterName, 'Elvin Məmmədov');
 
     const secondSync = await api(posUrl, '/api/sync', { method: 'POST', key: localKey });
     assert.deepEqual(secondSync, { status: 'synced', products: 3, salesForwarded: 1, syncIssues: 0, staff: 2 });
 
-    const cloudSales = await api(cloudUrl, '/api/sales', { key: adminKey });
+    const cloudSales = await api(cloudUrl, '/api/sales', { token: adminToken });
     assert.equal(cloudSales.length, 1);
     assert.equal(cloudSales[0].id, operationId);
     assert.equal(cloudSales[0].tableId, 3);
     assert.equal(cloudSales[0].total, 23.00);
     assert.equal(cloudSales[0].paymentMethod, 'card');
+    assert.equal(cloudSales[0].waiterId, userWaiter.id);
+    assert.equal(cloudSales[0].waiterName, 'Elvin Məmmədov');
     assert.equal(cloudSales[0].lines.length, 2);
 
     // 5. Idempotency (200 duplicate) & Conflict (409) & Invalid Total (400) directly on Cloud API.
@@ -526,10 +543,10 @@ async function main() {
         lines: [{ productId: ayran.id, name: ayran.name, quantity: 1, unitPrice: 2.00 }]
       }
     });
-    await api(posUrl, '/api/orders/4/items', { method: 'POST', key: localKey, body: { productId: kabab.id, delta: 1 } });
-    await api(posUrl, '/api/orders/4/checkout', { method: 'POST', key: localKey, body: { paymentMethod: 'card', operationId: conflictId } });
-    await api(posUrl, '/api/orders/5/items', { method: 'POST', key: localKey, body: { productId: çay.id, delta: 1 } });
-    await api(posUrl, '/api/orders/5/checkout', { method: 'POST', key: localKey, body: { paymentMethod: 'cash', operationId: healthyId } });
+    await api(posUrl, '/api/orders/4/items', { method: 'POST', key: localKey, session: posSession, body: { productId: kabab.id, delta: 1 } });
+    await api(posUrl, '/api/orders/4/checkout', { method: 'POST', key: localKey, session: posSession, body: { paymentMethod: 'card', operationId: conflictId } });
+    await api(posUrl, '/api/orders/5/items', { method: 'POST', key: localKey, session: posSession, body: { productId: çay.id, delta: 1 } });
+    await api(posUrl, '/api/orders/5/checkout', { method: 'POST', key: localKey, session: posSession, body: { paymentMethod: 'cash', operationId: healthyId } });
 
     const conflictSync = await api(posUrl, '/api/sync', { method: 'POST', key: localKey });
     assert.deepEqual(conflictSync, { status: 'pending', products: 3, salesForwarded: 1, syncIssues: 1, staff: 2 });

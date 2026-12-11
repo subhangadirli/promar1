@@ -1,5 +1,7 @@
 using System.IO;
+using System.Net;
 using System.Net.Http;
+using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
@@ -8,13 +10,19 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Promar.Contracts;
 
 namespace Promar.Pos.Wpf;
 
 public partial class MainWindow : Window
 {
+    private const int MinPinLength = 4;
+    private const int MaxPinLength = 8;
+
     private readonly PosApi _api = new();
+    private readonly DispatcherTimer _clockTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly StringBuilder _pinBuffer = new(MaxPinLength);
     private readonly string _pendingPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PROMAR", "pending-checkout.json");
     private Product[] _catalog = [];
@@ -24,21 +32,281 @@ public partial class MainWindow : Window
     private bool _allProducts;
     private bool _operationsOpen;
     private bool _busy;
+    private bool _staffConfigured;
+    private bool _menuOpenedFromPin;
+    private PosStaffMemberDto? _activeStaff;
     private PendingCheckout? _pendingCheckout;
     private bool _pendingCheckoutRejected;
     private string _paymentMethod = "cash";
 
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+    {
+        InitializeComponent();
+        _clockTimer.Tick += (_, _) => UpdateClock();
+        UpdateClock();
+        UpdatePinDisplay();
+    }
 
     private async void WindowLoaded(object sender, RoutedEventArgs e)
     {
+        UpdateClock();
+        _clockTimer.Start();
+
         await RunAsync(async () =>
         {
             var recoveredNotice = await LoadPendingCheckoutAsync();
+            var status = await _api.AuthStatusAsync();
+            _staffConfigured = status.StaffConfigured;
+            UpdateHeaderState();
+
+            if (_staffConfigured)
+            {
+                ShowPinView();
+                if (recoveredNotice is not null)
+                    ShowStatus(recoveredNotice, true);
+                return;
+            }
+
+            ShowHallView();
             await RefreshHallAsync();
             if (recoveredNotice is not null)
                 ShowStatus(recoveredNotice, true);
         });
+    }
+
+    private void WindowClosed(object? sender, EventArgs e) => _clockTimer.Stop();
+
+    private void UpdateClock()
+    {
+        var now = DateTime.Now;
+        PinClockText.Text = now.ToString("HH:mm");
+        PinDateText.Text = now.ToString("dd.MM.yyyy");
+    }
+
+    private void ShowPinView(string? errorMessage = null)
+    {
+        _menuOpenedFromPin = false;
+        OrderView.Visibility = Visibility.Collapsed;
+        HallMenu.Visibility = Visibility.Collapsed;
+        HallView.Visibility = Visibility.Collapsed;
+        CheckoutOverlay.Visibility = Visibility.Collapsed;
+        OrderView.IsEnabled = true;
+        PinView.Visibility = Visibility.Visible;
+        _pinBuffer.Clear();
+        UpdatePinDisplay(errorMessage);
+        UpdateHeaderState();
+    }
+
+    private void ShowHallView()
+    {
+        _menuOpenedFromPin = false;
+        PinView.Visibility = Visibility.Collapsed;
+        OrderView.Visibility = Visibility.Collapsed;
+        HallMenu.Visibility = Visibility.Collapsed;
+        HallView.Visibility = Visibility.Visible;
+        UpdateHeaderState();
+    }
+
+    private void UpdateHeaderState()
+    {
+        if (_activeStaff is not null)
+        {
+            WaiterHeaderText.Text = $"{_activeStaff.EmployeeName} · {_activeStaff.RoleName}";
+            WaiterHeaderText.Foreground = Brush("Ink");
+            LockButton.Visibility = Visibility.Visible;
+        }
+        else if (_staffConfigured)
+        {
+            WaiterHeaderText.Text = "POS";
+            WaiterHeaderText.Foreground = Brush("Muted");
+            LockButton.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            WaiterHeaderText.Text = "Pilot rejimi (heyət sinxronlaşdırılmayıb)";
+            WaiterHeaderText.Foreground = Brush("Muted");
+            LockButton.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void UpdateOrderSubtitle(Order? order)
+    {
+        var waiter = !string.IsNullOrWhiteSpace(order?.WaiterName) ? order.WaiterName : _activeStaff?.EmployeeName;
+        OrderSubtitle.Text = string.IsNullOrWhiteSpace(waiter) ? "Zal · Sifariş" : $"Zal · {waiter}";
+    }
+
+    private void UpdatePinDisplay(string? errorMessage = null)
+    {
+        var count = _pinBuffer.Length;
+        var slots = Math.Max(MinPinLength, count);
+        var dots = new StringBuilder(slots * 3);
+        for (var i = 0; i < slots; i++)
+        {
+            if (i > 0)
+                dots.Append("  ");
+            dots.Append(i < count ? '●' : '○');
+        }
+
+        PinDotsText.Text = dots.ToString();
+        PinDotsText.Foreground = Brush(count > 0 ? "Blue" : "Muted");
+        PinErrorText.Text = errorMessage ?? "";
+        var hasError = !string.IsNullOrWhiteSpace(errorMessage);
+        PinReadoutBorder.BorderBrush = Brush(hasError ? "Danger" : count > 0 ? "Blue" : "Line");
+    }
+
+    private void AppendPinDigit(char digit)
+    {
+        if (_busy || _pinBuffer.Length >= MaxPinLength)
+            return;
+        _pinBuffer.Append(digit);
+        UpdatePinDisplay();
+    }
+
+    private void ClearPinCore()
+    {
+        if (_busy)
+            return;
+        _pinBuffer.Clear();
+        UpdatePinDisplay();
+    }
+
+    private void BackspacePinCore()
+    {
+        if (_busy || _pinBuffer.Length == 0)
+            return;
+        _pinBuffer.Length--;
+        UpdatePinDisplay();
+    }
+
+    private void PinDigitClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string text } && text.Length == 1 && char.IsAsciiDigit(text[0]))
+            AppendPinDigit(text[0]);
+    }
+
+    private void ClearPin(object sender, RoutedEventArgs e) => ClearPinCore();
+    private void BackspacePin(object sender, RoutedEventArgs e) => BackspacePinCore();
+
+    private async void SubmitPin(object sender, RoutedEventArgs e) => await SubmitPinAsync();
+
+    private async Task SubmitPinAsync()
+    {
+        if (_busy)
+            return;
+
+        if (_pinBuffer.Length < MinPinLength || _pinBuffer.Length > MaxPinLength)
+        {
+            UpdatePinDisplay("PIN kod 4–8 rəqəmdən ibarət olmalıdır.");
+            return;
+        }
+
+        var pin = _pinBuffer.ToString();
+        await RunAsync(async () =>
+        {
+            PosSessionDto session;
+            try
+            {
+                session = await _api.PinLoginAsync(pin);
+            }
+            catch (PosResponseException error)
+            {
+                _pinBuffer.Clear();
+                UpdatePinDisplay(error.Message);
+                return;
+            }
+            catch (Exception error) when (error is HttpRequestException or TaskCanceledException)
+            {
+                _pinBuffer.Clear();
+                UpdatePinDisplay("Yerli POS servisi cavab vermir. Servis və sinxronizasiya bölməsini yoxlayın.");
+                return;
+            }
+
+            _pinBuffer.Clear();
+            UpdatePinDisplay();
+            _api.SetSessionToken(session.Token);
+            _activeStaff = session.User;
+            _staffConfigured = true;
+            ShowHallView();
+            await RefreshHallAsync();
+
+            if (_pendingCheckout is { } pending)
+                ShowStatus($"Gözləyən ödəniş var — Masa {pending.TableId} üzrə nəticəni yoxlayın.", true);
+        });
+    }
+
+    private async void WindowPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (PinView.Visibility != Visibility.Visible || HallMenu.Visibility == Visibility.Visible ||
+            CheckoutOverlay.Visibility == Visibility.Visible || _busy)
+            return;
+
+        if (Keyboard.Modifiers == ModifierKeys.None && e.Key is >= Key.D0 and <= Key.D9)
+        {
+            AppendPinDigit((char)('0' + (e.Key - Key.D0)));
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key is >= Key.NumPad0 and <= Key.NumPad9)
+        {
+            AppendPinDigit((char)('0' + (e.Key - Key.NumPad0)));
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Back)
+        {
+            BackspacePinCore();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key is Key.Escape or Key.Delete)
+        {
+            ClearPinCore();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key is Key.Enter or Key.Return)
+        {
+            e.Handled = true;
+            await SubmitPinAsync();
+        }
+    }
+
+    private async void LockTerminal(object sender, RoutedEventArgs e) =>
+        await RunAsync(() => LockTerminalCoreAsync(callServerLogout: true));
+
+    private async Task LockTerminalCoreAsync(string? pinError = null, bool callServerLogout = false)
+    {
+        if (callServerLogout && _activeStaff is not null)
+        {
+            try
+            {
+                await _api.LogoutAsync();
+            }
+            catch
+            {
+                // Always clear local session even if the local service is unreachable.
+            }
+        }
+
+        _api.ClearSessionToken();
+        _activeStaff = null;
+        _table = null;
+        _order = null;
+        _category = null;
+        _allProducts = false;
+        _operationsOpen = false;
+        ShowPinView(pinError);
+    }
+
+    private async void OpenPinServiceMenu(object sender, RoutedEventArgs e)
+    {
+        _menuOpenedFromPin = true;
+        HallMenu.Visibility = Visibility.Visible;
+        await RunAsync(LoadPrintJobsAsync);
     }
 
     private async Task<string?> LoadPendingCheckoutAsync()
@@ -111,8 +379,20 @@ public partial class MainWindow : Window
     private async void ReloadHall(object sender, RoutedEventArgs e) =>
         await RunAsync(async () =>
         {
+            var status = await _api.AuthStatusAsync();
+            _staffConfigured = status.StaffConfigured;
+            if (_staffConfigured && _activeStaff is null)
+            {
+                ShowPinView();
+                ShowStatus("Davam etmək üçün PIN kodunuzu daxil edin.");
+                return;
+            }
+
+            if (_staffConfigured && _activeStaff is not null)
+                _activeStaff = await _api.AuthMeAsync();
+
+            ShowHallView();
             await RefreshHallAsync();
-            HallMenu.Visibility = Visibility.Collapsed;
             ShowStatus("Masa və kataloq yeniləndi.");
         });
 
@@ -120,22 +400,55 @@ public partial class MainWindow : Window
         await RunAsync(async () =>
         {
             var result = await _api.SyncAsync();
-            await RefreshHallAsync();
-            ShowStatus(result.Status switch
+            var status = await _api.AuthStatusAsync();
+            _staffConfigured = status.StaffConfigured;
+
+            var syncMessage = result.Status switch
             {
                 "synced" => "Sinxronlaşdırma tamamlandı.",
                 "pending" => "Bəzi qeydlər sinxronlaşdırma növbəsindədir.",
                 "notConfigured" or "invalidCloudUrl" => "Sinxronlaşdırma ünvanını servis ayarlarında yoxlayın.",
                 _ => "Sinxronlaşdırmanın nəticəsi məlum deyil."
-            });
+            };
+
+            if (_staffConfigured && _activeStaff is null)
+            {
+                ShowPinView();
+                ShowStatus($"{syncMessage} PIN kodunuzla daxil olun.");
+                return;
+            }
+
+            if (_staffConfigured && _activeStaff is not null)
+                _activeStaff = await _api.AuthMeAsync();
+            else
+            {
+                _activeStaff = null;
+                _api.ClearSessionToken();
+            }
+
+            UpdateHeaderState();
+            await RefreshHallAsync();
+            if (_menuOpenedFromPin && !_staffConfigured)
+                ShowHallView();
+            ShowStatus(syncMessage);
         });
 
     private async void ToggleHallMenu(object sender, RoutedEventArgs e)
     {
         var opening = HallMenu.Visibility != Visibility.Visible;
-        HallMenu.Visibility = opening ? Visibility.Visible : Visibility.Collapsed;
         if (opening)
+        {
+            _menuOpenedFromPin = PinView.Visibility == Visibility.Visible;
+            HallMenu.Visibility = Visibility.Visible;
             await RunAsync(LoadPrintJobsAsync);
+            return;
+        }
+
+        HallMenu.Visibility = Visibility.Collapsed;
+        if (_menuOpenedFromPin || (_staffConfigured && _activeStaff is null))
+            ShowPinView();
+        else
+            ShowHallView();
     }
 
     private async Task LoadPrintJobsAsync()
@@ -210,11 +523,20 @@ public partial class MainWindow : Window
         });
     }
 
-    private void SaveKey(object sender, RoutedEventArgs e)
+    private async void SaveKey(object sender, RoutedEventArgs e)
     {
         _api.SetAccessKey(AccessKey.Password.Trim());
         AccessKey.Clear();
-        ShowStatus("Servis açarı bu sessiyaya tətbiq edildi.");
+        await RunAsync(async () =>
+        {
+            var status = await _api.AuthStatusAsync();
+            _staffConfigured = status.StaffConfigured;
+            UpdateHeaderState();
+            await LoadPrintJobsAsync();
+            if (!_staffConfigured)
+                await RefreshHallAsync();
+            ShowStatus("Servis açarı bu sessiyaya tətbiq edildi.");
+        });
     }
 
     private async void OpenTable(object sender, RoutedEventArgs e)
@@ -235,6 +557,7 @@ public partial class MainWindow : Window
             _allProducts = false;
             _operationsOpen = false;
             OrderTitle.Text = table.Name;
+            UpdateOrderSubtitle(order);
             HallView.Visibility = Visibility.Collapsed;
             OrderView.Visibility = Visibility.Visible;
             ShowOrder(order);
@@ -258,6 +581,7 @@ public partial class MainWindow : Window
     {
         var preserveSelection = selectedProduct ?? (OrderLines.SelectedItem as OrderLine)?.ProductId;
         _order = order;
+        UpdateOrderSubtitle(order);
         OrderLines.ItemsSource = order.Lines;
         OrderLines.SelectedItem = order.Lines.FirstOrDefault(line => line.ProductId == preserveSelection);
         OrderTotal.Text = PosAmount.Format(order.Total);
@@ -306,7 +630,7 @@ public partial class MainWindow : Window
         if (selectedIndex >= 0)
         {
             var offset = Math.Max(0, (selectedIndex / 3 - 1) * 75);
-            Dispatcher.BeginInvoke(() => CategoryScroll.ScrollToVerticalOffset(offset), System.Windows.Threading.DispatcherPriority.Loaded);
+            Dispatcher.BeginInvoke(() => CategoryScroll.ScrollToVerticalOffset(offset), DispatcherPriority.Loaded);
         }
         Products.ItemsSource = showProducts
             ? _catalog.Where(product => _allProducts || product.Category.Equals(_category, StringComparison.CurrentCultureIgnoreCase)).ToArray()
@@ -543,6 +867,17 @@ public partial class MainWindow : Window
             {
                 sale = await _api.CheckoutAsync(pending.TableId, pending.PaymentMethod, pending.OperationId);
             }
+            catch (PosResponseException error) when (ShouldLockOnUnauthorized(error))
+            {
+                if (!isRetry)
+                {
+                    ClearPendingCheckoutFile();
+                    _pendingCheckout = null;
+                    _pendingCheckoutRejected = false;
+                }
+                await LockTerminalCoreAsync(error.Message, callServerLogout: false);
+                return;
+            }
             catch (PosResponseException error) when (error.Rejected && !isRetry)
             {
                 ClearPendingCheckoutFile();
@@ -579,6 +914,11 @@ public partial class MainWindow : Window
         });
     }
 
+    private bool ShouldLockOnUnauthorized(PosResponseException error) =>
+        error.StatusCode == HttpStatusCode.Unauthorized &&
+        PinView.Visibility != Visibility.Visible &&
+        (_activeStaff is not null || (_staffConfigured && error.HasServerDetail));
+
     private Brush Brush(string name) => (Brush)FindResource(name);
 
     private async Task RunAsync(Func<Task> action)
@@ -592,6 +932,10 @@ public partial class MainWindow : Window
         try
         {
             await action();
+        }
+        catch (PosResponseException error) when (ShouldLockOnUnauthorized(error))
+        {
+            await LockTerminalCoreAsync(error.Message, callServerLogout: false);
         }
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException or PosResponseException or IOException or JsonException or InvalidOperationException)
         {

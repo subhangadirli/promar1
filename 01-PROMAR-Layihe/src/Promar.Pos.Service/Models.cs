@@ -23,9 +23,9 @@ public sealed class PrinterOptions
     public int Port { get; set; } = 9100;
 }
 
-public sealed record TableDto(int Id, string Name, decimal Total, int LineCount = 0);
+public sealed record TableDto(int Id, string Name, decimal Total, int LineCount = 0, Guid? WaiterId = null, string? WaiterName = null);
 public sealed record OrderLineDto(Guid ProductId, string Name, int Quantity, int SentQuantity, decimal UnitPrice);
-public sealed record OrderDto(int TableId, IReadOnlyList<OrderLineDto> Lines, decimal Total);
+public sealed record OrderDto(int TableId, IReadOnlyList<OrderLineDto> Lines, decimal Total, Guid? WaiterId = null, string? WaiterName = null);
 public sealed record ChangeItemRequest(Guid ProductId, int Delta);
 public sealed record CheckoutRequest(string PaymentMethod, Guid OperationId);
 public sealed record PrintItemDto(string Name, int Quantity);

@@ -157,18 +157,22 @@ async function main() {
       await eventually(async () => (await fetch(`${serviceUrl}/api/health`)).ok, 'POS health');
     }
 
-    async function api(url, { method = 'GET', body, code = 200 } = {}) {
+    async function api(url, { method = 'GET', body, code = 200, session, raw = false } = {}) {
+      const headers = { 'X-Promar-Key': localKey, 'Content-Type': 'application/json' };
+      if (session) headers['X-Promar-Session'] = session;
       const response = await fetch(serviceUrl + url, {
         method,
-        headers: { 'X-Promar-Key': localKey, 'Content-Type': 'application/json' },
+        headers,
         body: body ? JSON.stringify(body) : undefined
       });
       const text = await response.text();
       assert.equal(response.status, code, `${method} ${url} ${text}`);
-      return text ? JSON.parse(text) : undefined;
+      const json = text ? JSON.parse(text) : undefined;
+      return raw ? { json, response } : json;
     }
 
-    const post = (url, body, code) => api(url, { method: 'POST', body, code });
+    let waiterSession = null;
+    const post = (url, body, code, opts = {}) => api(url, { method: 'POST', body, code, session: waiterSession, ...opts });
     const change = (productId, delta, code) => post('/api/orders/1/items', { productId, delta }, code);
     await start();
     assert.equal((await fetch(`${serviceUrl}/api/catalog`)).status, 401);
@@ -177,10 +181,24 @@ async function main() {
     assert.equal(initialSync.products, 5);
     assert.equal(initialSync.staff, 1);
     assert.equal((await api('/api/catalog')).length, 5);
+    assert.deepEqual(await api('/api/auth/status'), { staffConfigured: true, activeStaffCount: 1 });
     const localStaff = await api('/api/staff');
     assert.equal(localStaff.length, 1);
     assert.equal(localStaff[0].employeeName, 'Leyla Həsənova');
     assert.equal('pinHash' in localStaff[0], false);
+
+    // Order mutations require waiter PIN session once staff is synced.
+    await api('/api/orders/4/items', { method: 'POST', body: { productId: products[4].id, delta: 1 }, code: 401 });
+    await api('/api/auth/pin', { method: 'POST', body: { pin: '0000' }, code: 401 });
+    const pinLogin = await api('/api/auth/pin', { method: 'POST', body: { pin: '1234' }, code: 200 });
+    assert.ok(pinLogin.token && pinLogin.user.employeeName === 'Leyla Həsənova');
+    waiterSession = pinLogin.token;
+    const me = await api('/api/auth/me', { session: waiterSession });
+    assert.equal(me.userId, staffSnapshot.users[0].userId);
+
+    // Syncing again must preserve the active waiter's session.
+    await post('/api/sync');
+    assert.equal((await api('/api/auth/me', { session: waiterSession })).userId, staffSnapshot.users[0].userId);
 
     // Zero-priced open order must report lineCount > 0 so tables with complimentary items stay open.
     await post('/api/orders/4/items', { productId: products[4].id, delta: 1 });
@@ -219,8 +237,16 @@ async function main() {
     assert.match(billReceipts[0].toString('ascii'), /12,20 AZN/);
 
     cloudOnline = false;
+    // Offline PIN login & lock (logout) must work without cloud connectivity.
+    const offlineLogin = await api('/api/auth/pin', { method: 'POST', body: { pin: '1234' }, code: 200 });
+    assert.equal(offlineLogin.user.employeeName, 'Leyla Həsənova');
+    await api('/api/auth/logout', { method: 'POST', session: offlineLogin.token, code: 204 });
+    await api('/api/auth/me', { session: offlineLogin.token, code: 401 });
+
     const payment = { paymentMethod: 'card', operationId: randomUUID() };
     const closed = await post('/api/orders/1/checkout', payment);
+    assert.equal(closed.waiterId, staffSnapshot.users[0].userId);
+    assert.equal(closed.waiterName, 'Leyla Həsənova');
     assert.deepEqual(await post('/api/orders/1/checkout', payment), closed);
     assert.equal((await post('/api/sync')).status, 'pending');
     assert.equal((await api('/api/sales/sync-issues')).length, 0);
@@ -299,6 +325,13 @@ async function main() {
     assert.equal(recoveredSync.syncIssues, 0);
     assert.ok(sales.has(badSaleId));
     assert.equal((await api('/api/sales/sync-issues')).length, 0);
+
+    // PIN rate limiter must block after 6 consecutive wrong attempts (429).
+    for (let i = 0; i < 6; i++) {
+      await api('/api/auth/pin', { method: 'POST', body: { pin: '9999' }, code: 401 });
+    }
+    const pinBlocked = await api('/api/auth/pin', { method: 'POST', body: { pin: '1234' }, code: 429, raw: true });
+    assert.ok(Number(pinBlocked.response.headers.get('retry-after')) >= 1);
 
     console.log('PASS: SQLite restart, offline checkout, idempotent sync, poison-pill quarantine/retry, A/B/C → A +1 and D, separate ESC/POS streams, interrupted print remains uncertain.');
   } catch (error) {
