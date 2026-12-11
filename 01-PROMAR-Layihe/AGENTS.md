@@ -1,0 +1,9 @@
+# PROMAR Restoran development
+
+The owner approved a single-terminal sales pilot. The native touch POS is WPF and calls the local C# service. The service owns the SQLite database, printing and the synchronization queue. The desktop Back-office runs the same React app as the browser in WebView2. The server API runs on Linux with PostgreSQL. These are separate databases and application boundaries.
+
+Extract the design archive next to this project. Before changing PROMAR UI, follow the project rules, UX standard, designer ownership and independent migration review from the sibling [design workspace](../02-PROMAR-Dizayn/AGENTS.md). It holds `work/waiter-video-design/PROMAR-POS-UX-STANDARD.md`, `docs/ui/PROMAR-DESIGN-GUARD.md`, `docs/ui/BASELINE-INDEX.md` and the pinned visual references. They stay the source for approved UI acceptance. Use isolated data and leave approved baselines intact.
+
+Use the project agent [promar_design_guard](.codex/agents/promar_design_guard.toml) for independent visual acceptance of the Visual Studio port. It checks the actual WPF and React/WebView2 builds against the corresponding 8085 and 8086 web prototypes and pinned baselines. It records pixel, geometry and interaction evidence in the shared design workspace. The UI designer implements approved fixes and the guard retests them against the same reference.
+
+Production interaction and authorization belong to trusted services. In particular, sent-line/order cancellation requires an authorized waiter or approval from an authorized manager. Development access keys and sample data do not serve as production authentication. Payment records are cash or card. Actual banking and fiscal integration are outside the initial pilot. Orders, sales and print work must retain stable operation identity, and print retries must account for uncertain delivery.

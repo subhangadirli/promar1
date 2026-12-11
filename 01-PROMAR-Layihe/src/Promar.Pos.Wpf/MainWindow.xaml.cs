@@ -1,0 +1,448 @@
+using System.IO;
+using System.Net.Http;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace Promar.Pos.Wpf;
+
+public partial class MainWindow : Window
+{
+    private readonly PosApi _api = new();
+    private readonly string _pendingPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PROMAR", "pending-checkout.json");
+    private Product[] _catalog = [];
+    private Table? _table;
+    private Order? _order;
+    private string? _category;
+    private bool _allProducts;
+    private bool _operationsOpen;
+    private bool _busy;
+    private PendingCheckout? _pendingCheckout;
+    private string _paymentMethod = "cash";
+
+    public MainWindow() => InitializeComponent();
+
+    private async void WindowLoaded(object sender, RoutedEventArgs e)
+    {
+        await RunAsync(async () =>
+        {
+            if (File.Exists(_pendingPath))
+                _pendingCheckout = JsonSerializer.Deserialize<PendingCheckout>(await File.ReadAllTextAsync(_pendingPath));
+            await RefreshHallAsync();
+        });
+    }
+
+    private async Task RefreshHallAsync()
+    {
+        var tablesTask = _api.TablesAsync();
+        var catalogTask = _api.CatalogAsync();
+        await Task.WhenAll(tablesTask, catalogTask);
+        var tables = await tablesTask;
+        _catalog = (await catalogTask).Where(product => product.Active).ToArray();
+        TableCards.ItemsSource = tables;
+        OpenTableCards.ItemsSource = tables.Where(table => table.HasOrder).ToArray();
+        HallSummary.Text = $"Açıq masa {tables.Count(table => table.HasOrder)}    Boş masa {tables.Count(table => !table.HasOrder)}";
+    }
+
+    private async void ReloadHall(object sender, RoutedEventArgs e) =>
+        await RunAsync(async () =>
+        {
+            await RefreshHallAsync();
+            HallMenu.Visibility = Visibility.Collapsed;
+            ShowStatus("Masa və kataloq yeniləndi.");
+        });
+
+    private async void SyncCatalog(object sender, RoutedEventArgs e) =>
+        await RunAsync(async () =>
+        {
+            var result = await _api.SyncAsync();
+            await RefreshHallAsync();
+            ShowStatus(result.Status switch
+            {
+                "synced" => "Sinxronlaşdırma tamamlandı.",
+                "pending" => "Bəzi qeydlər sinxronlaşdırma növbəsindədir.",
+                "notConfigured" or "invalidCloudUrl" => "Sinxronlaşdırma ünvanını servis ayarlarında yoxlayın.",
+                _ => "Sinxronlaşdırmanın nəticəsi məlum deyil."
+            });
+        });
+
+    private void ToggleHallMenu(object sender, RoutedEventArgs e) =>
+        HallMenu.Visibility = HallMenu.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+
+    private void SaveKey(object sender, RoutedEventArgs e)
+    {
+        _api.SetAccessKey(AccessKey.Password.Trim());
+        AccessKey.Clear();
+        ShowStatus("Servis açarı bu sessiyaya tətbiq edildi.");
+    }
+
+    private async void OpenTable(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: Table table })
+            return;
+        if (_pendingCheckout is { } pending && pending.TableId != table.Id)
+        {
+            ShowStatus("Əvvəlcə gözləyən ödənişin aid olduğu masanı açın.", true);
+            return;
+        }
+
+        await RunAsync(async () =>
+        {
+            var order = await _api.OrderAsync(table.Id);
+            _table = table;
+            _category = null;
+            _allProducts = false;
+            _operationsOpen = false;
+            OrderTitle.Text = table.Name;
+            HallView.Visibility = Visibility.Collapsed;
+            OrderView.Visibility = Visibility.Visible;
+            ShowOrder(order);
+            ShowCatalog();
+            ShowOperations();
+            if (_pendingCheckout is { } pendingOrder)
+                OpenCheckout(pendingOrder);
+        });
+    }
+
+    private async Task ReturnToHallAsync()
+    {
+        OrderView.Visibility = Visibility.Collapsed;
+        HallView.Visibility = Visibility.Visible;
+        _table = null;
+        _order = null;
+        await RefreshHallAsync();
+    }
+
+    private void ShowOrder(Order order, Guid? selectedProduct = null)
+    {
+        var preserveSelection = selectedProduct ?? (OrderLines.SelectedItem as OrderLine)?.ProductId;
+        _order = order;
+        OrderLines.ItemsSource = order.Lines;
+        OrderLines.SelectedItem = order.Lines.FirstOrDefault(line => line.ProductId == preserveSelection);
+        OrderTotal.Text = PosAmount.Format(order.Total);
+        ShowOperations();
+    }
+
+    private void ShowCatalog()
+    {
+        var showCategories = !_allProducts;
+        var showProducts = _allProducts || _category is not null;
+        CategoryRow.Height = showCategories ? showProducts ? new GridLength(228) : new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        ProductRow.Height = showProducts ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        SeamRow.Height = new GridLength(showCategories && showProducts ? 12 : 0);
+        CategoryScroll.Visibility = showCategories ? Visibility.Visible : Visibility.Collapsed;
+        ProductScroll.Visibility = showProducts ? Visibility.Visible : Visibility.Collapsed;
+        var categoryGrid = new UniformGrid { Columns = 3 };
+        var selectedIndex = -1;
+        if (showCategories)
+        {
+            foreach (var category in _catalog.Select(product => product.Category).Distinct(StringComparer.CurrentCultureIgnoreCase))
+            {
+                var selected = category.Equals(_category, StringComparison.CurrentCultureIgnoreCase);
+                if (selected)
+                    selectedIndex = categoryGrid.Children.Count;
+                var button = new Button
+                {
+                    MinHeight = 74,
+                    Content = new TextBlock { Text = category, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
+                    Margin = new Thickness(0, 0, 1, 1),
+                    Background = selected ? Brush("Blue") : new SolidColorBrush(Color.FromRgb(209, 230, 245)),
+                    ToolTip = category
+                };
+                if (selected && button.Content is TextBlock label)
+                    label.Foreground = Brushes.White;
+                AutomationProperties.SetName(button, category);
+                button.Click += (_, _) =>
+                {
+                    _category = selected ? null : category;
+                    ShowCatalog();
+                    ProductScroll.ScrollToTop();
+                };
+                categoryGrid.Children.Add(button);
+            }
+        }
+        Categories.ItemsSource = new[] { categoryGrid };
+        if (selectedIndex >= 0)
+        {
+            var offset = Math.Max(0, (selectedIndex / 3 - 1) * 75);
+            Dispatcher.BeginInvoke(() => CategoryScroll.ScrollToVerticalOffset(offset), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+        Products.ItemsSource = showProducts
+            ? _catalog.Where(product => _allProducts || product.Category.Equals(_category, StringComparison.CurrentCultureIgnoreCase)).ToArray()
+            : Array.Empty<Product>();
+    }
+
+    private void ToggleCatalog()
+    {
+        _allProducts = !_allProducts;
+        _category = null;
+        ShowCatalog();
+        ProductScroll.ScrollToTop();
+        ShowOperations();
+    }
+
+    private async void AddProduct(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: Product product })
+            await ChangeQuantityAsync(product.Id, 1);
+    }
+
+    private Task ChangeQuantityAsync(Guid productId, int delta) =>
+        RunAsync(async () =>
+        {
+            var table = _table;
+            if (table is not null)
+                ShowOrder(await _api.ChangeAsync(table.Id, productId, delta), productId);
+        });
+
+    private void OrderSelectionChanged(object sender, SelectionChangedEventArgs e) => ShowOperations();
+
+    private void OrderSizeChanged(object sender, SizeChangedEventArgs e) =>
+        LedgerColumn.Width = new GridLength(Math.Clamp(Math.Floor(e.NewSize.Width * .34), 224, 466));
+
+    private void ToggleOperations(object sender, RoutedEventArgs e)
+    {
+        _operationsOpen = !_operationsOpen;
+        ShowOperations();
+    }
+
+    private void ShowOperations()
+    {
+        OperationsColumn.Width = new GridLength(_operationsOpen ? 244 : 76);
+        OperationsLogo.Visibility = _operationsOpen ? Visibility.Visible : Visibility.Collapsed;
+        OperationsToggle.Background = Brush(_operationsOpen ? "Selection" : "Surface");
+        var mark = _operationsOpen ? "o-on.png" : "o-off.png";
+        OperationsMark.Source = new BitmapImage(new Uri($"pack://application:,,,/Promar.Pos.Wpf;component/Assets/{mark}"));
+        var label = _operationsOpen ? "Əməliyyatlar panelini bağla" : "Əməliyyatlar panelini aç";
+        OperationsToggle.ToolTip = label;
+        AutomationProperties.SetName(OperationsToggle, label);
+        OperationsActions.Children.Clear();
+        if (_order is null || _table is null)
+            return;
+
+        var selected = OrderLines.SelectedItem as OrderLine;
+        var hasOrder = _order.Lines.Length > 0;
+        if (_operationsOpen)
+        {
+            var summary = new Border
+            {
+                Background = Brush("Header"),
+                Padding = new Thickness(9),
+                Margin = new Thickness(0, 0, 0, 7),
+                BorderBrush = Brush("Line"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(4),
+                Child = new TextBlock
+                {
+                    Text = selected is null ? "Sətir seçilməyib" : $"{selected.Name}\n{selected.Quantity} ədəd · {PosAmount.Format(selected.UnitPrice)}",
+                    TextWrapping = TextWrapping.Wrap
+                }
+            };
+            OperationsActions.Children.Add(summary);
+        }
+        AddOperation("Bir ədəd azalt", "−", "Surface", selected is { } && selected.Quantity > selected.SentQuantity,
+            async () => await ChangeQuantityAsync(selected!.ProductId, -1));
+        AddOperation("Bir ədəd artır", "+", "Surface", selected is { },
+            async () => await ChangeQuantityAsync(selected!.ProductId, 1));
+        AddOperation("Mətbəxə göndər", "\uE724", "Selection", hasOrder, SendKitchenAsync);
+        AddOperation("Hesab", "\uE8A5", "Sand", hasOrder, SendBillAsync);
+        AddOperation("Ödəniş", "\uE8C7", "Blue", hasOrder, () =>
+        {
+            OpenCheckout();
+            return Task.CompletedTask;
+        }, whiteText: true);
+        AddOperation("Kataloq", "\uE80A", _allProducts ? "Blue" : "Surface", true, () =>
+        {
+            ToggleCatalog();
+            return Task.CompletedTask;
+        }, whiteText: _allProducts);
+        AddOperation("Zala qayıt", "\uE72B", "Surface", true, () => RunAsync(ReturnToHallAsync));
+    }
+
+    private void AddOperation(string label, string glyph, string background, bool enabled, Func<Task> action, bool whiteText = false)
+    {
+        var foreground = whiteText ? Brushes.White : Brush(background == "Sand" ? "SandInk" : "Ink");
+        var icon = new TextBlock { Text = glyph, Foreground = foreground, FontSize = 20, VerticalAlignment = VerticalAlignment.Center };
+        if (glyph.Length == 1 && char.GetUnicodeCategory(glyph[0]) == System.Globalization.UnicodeCategory.PrivateUse)
+            icon.FontFamily = new FontFamily("Segoe MDL2 Assets");
+        var content = new StackPanel { Orientation = Orientation.Horizontal };
+        content.Children.Add(icon);
+        if (_operationsOpen)
+            content.Children.Add(new TextBlock { Text = label, Foreground = foreground, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        var button = new Button
+        {
+            Content = content, ToolTip = label, MinHeight = 56, Padding = new Thickness(4),
+            Margin = new Thickness(0, 0, 0, 5), Background = Brush(background), IsEnabled = enabled,
+            HorizontalContentAlignment = _operationsOpen ? HorizontalAlignment.Left : HorizontalAlignment.Center
+        };
+        AutomationProperties.SetName(button, label);
+        button.Click += async (_, _) => await action();
+        OperationsActions.Children.Add(button);
+    }
+
+    private Task SendKitchenAsync() => RunAsync(async () =>
+    {
+        if (_table is null)
+            return;
+        var job = await _api.KitchenAsync(_table.Id);
+        ShowOrder(await _api.OrderAsync(_table.Id));
+        ShowStatus(PrintMessage(job, "Mətbəx işi"));
+    });
+
+    private Task SendBillAsync() => RunAsync(async () =>
+    {
+        if (_table is null)
+            return;
+        var job = await _api.BillAsync(_table.Id);
+        ShowStatus(PrintMessage(job, "Hesab işi"));
+    });
+
+    private static string PrintMessage(PrintJob job, string label) => job.Status switch
+    {
+        "queued" => $"{label} çap növbəsinə əlavə olundu.",
+        "printerUnavailable" => $"{label} növbədədir. Printerin konfiqurasiyası gözlənilir.",
+        "noChanges" => "Göndəriləcək yeni mətbəx məhsulu yoxdur.",
+        _ => "Çap işinin vəziyyəti məlum deyil."
+    };
+
+    private void OpenCheckout(PendingCheckout? pending = null)
+    {
+        _paymentMethod = pending?.PaymentMethod ?? "cash";
+        CheckoutTotal.Text = PosAmount.Format(pending?.Amount ?? _order?.Total ?? 0);
+        CheckoutOverlay.Visibility = Visibility.Visible;
+        OrderView.IsEnabled = false;
+        ShowCheckoutState(pending is null ? null : "Əvvəlki əməliyyatın nəticəsini eyni qeydlə yenidən yoxlayın.");
+        CheckoutConfirm.Focus();
+    }
+
+    private void ChooseCash(object sender, RoutedEventArgs e) => ChooseMethod("cash");
+    private void ChooseCard(object sender, RoutedEventArgs e) => ChooseMethod("card");
+    private void ChooseMethod(string method)
+    {
+        if (_pendingCheckout is not null)
+            return;
+        _paymentMethod = method;
+        ShowCheckoutState();
+    }
+
+    private void ShowCheckoutState(string? message = null)
+    {
+        CashChoice.Background = Brush(_paymentMethod == "cash" ? "Selection" : "Surface");
+        CardChoice.Background = Brush(_paymentMethod == "card" ? "Selection" : "Surface");
+        CashChoice.IsEnabled = CardChoice.IsEnabled = _pendingCheckout is null;
+        CheckoutCancel.Content = _pendingCheckout is null ? "İmtina" : "Zala qayıt";
+        CheckoutConfirm.Content = _pendingCheckout is null ? "Ödənişi təsdiqlə" : "Nəticəni yenidən yoxla";
+        CheckoutMessage.Text = message;
+        CheckoutMessage.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void CloseCheckout(object sender, RoutedEventArgs e)
+    {
+        HideCheckout();
+        if (_pendingCheckout is not null)
+            await RunAsync(ReturnToHallAsync);
+    }
+
+    private void HideCheckout()
+    {
+        CheckoutOverlay.Visibility = Visibility.Collapsed;
+        OrderView.IsEnabled = true;
+        OperationsToggle.Focus();
+    }
+
+    private async void ConfirmCheckout(object sender, RoutedEventArgs e)
+    {
+        if (_table is null || _order is null)
+            return;
+
+        await RunAsync(async () =>
+        {
+            var isRetry = _pendingCheckout is not null;
+            var pending = _pendingCheckout ?? new PendingCheckout(_table.Id, _paymentMethod, Guid.NewGuid(), _order.Total);
+            if (!isRetry)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(_pendingPath)!);
+                var temporary = _pendingPath + ".tmp";
+                await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(pending));
+                File.Move(temporary, _pendingPath, overwrite: true);
+                _pendingCheckout = pending;
+            }
+
+            Sale sale;
+            try
+            {
+                sale = await _api.CheckoutAsync(pending.TableId, pending.PaymentMethod, pending.OperationId);
+            }
+            catch (PosResponseException error) when (error.Rejected && !isRetry)
+            {
+                File.Delete(_pendingPath);
+                _pendingCheckout = null;
+                ShowCheckoutState(error.Message);
+                return;
+            }
+            catch (PosResponseException error) when (error.Rejected)
+            {
+                ShowCheckoutState(error.Message);
+                return;
+            }
+            catch (Exception error) when (error is HttpRequestException or TaskCanceledException or JsonException or PosResponseException or IOException)
+            {
+                ShowCheckoutState("Servis nəticəni təsdiqləmədi. Eyni əməliyyatla yenidən yoxlaya bilərsiniz.");
+                return;
+            }
+
+            File.Delete(_pendingPath);
+            _pendingCheckout = null;
+            HideCheckout();
+            ShowStatus($"Ödəniş qeydə alındı · {PosAmount.Format(sale.Total)}");
+            await ReturnToHallAsync();
+        });
+    }
+
+    private Brush Brush(string name) => (Brush)FindResource(name);
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (_busy)
+            return;
+        _busy = true;
+        Workspace.IsEnabled = false;
+        Mouse.OverrideCursor = Cursors.Wait;
+        StatusBar.Visibility = Visibility.Collapsed;
+        try
+        {
+            await action();
+        }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException or PosResponseException or IOException or JsonException or InvalidOperationException)
+        {
+            ShowStatus(error is HttpRequestException or TaskCanceledException
+                ? "Yerli POS servisi cavab vermir. Menyudan yenidən yoxlayın."
+                : error.Message, true);
+        }
+        finally
+        {
+            Mouse.OverrideCursor = null;
+            Workspace.IsEnabled = true;
+            _busy = false;
+            if (CheckoutOverlay.Visibility == Visibility.Visible)
+                CheckoutConfirm.Focus();
+        }
+    }
+
+    private void ShowStatus(string message, bool error = false)
+    {
+        StatusText.Text = message;
+        StatusText.Foreground = Brush(error ? "Danger" : "Blue");
+        StatusBar.Visibility = Visibility.Visible;
+    }
+
+    private void DismissStatus(object sender, RoutedEventArgs e) => StatusBar.Visibility = Visibility.Collapsed;
+
+    private sealed record PendingCheckout(int TableId, string PaymentMethod, Guid OperationId, decimal Amount);
+}

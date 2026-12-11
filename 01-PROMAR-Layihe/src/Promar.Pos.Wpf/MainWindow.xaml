@@ -1,0 +1,272 @@
+<Window x:Class="Promar.Pos.Wpf.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PROMAR Restoran POS" Width="1366" Height="768" MinWidth="800" MinHeight="580"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource Canvas}"
+        FontFamily="{StaticResource PosFont}" FontSize="14"
+        Loaded="WindowLoaded" UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Grid Margin="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid x:Name="Workspace">
+            <Grid x:Name="HallView">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="64" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1">
+                    <DockPanel Margin="6,0,6,0" LastChildFill="True">
+                        <Button x:Name="HallMenuButton" DockPanel.Dock="Right" Style="{StaticResource Pill}"
+                                Click="ToggleHallMenu" ToolTip="Menyunu aç" AutomationProperties.Name="Menyunu aç"
+                                VerticalAlignment="Center">
+                            <Image Source="Assets/promar-off.png" Width="44" />
+                        </Button>
+                        <TextBlock DockPanel.Dock="Right" Text="POS" Margin="0,0,16,0" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Border Width="96" BorderBrush="{StaticResource Blue}" BorderThickness="0,0,0,3" HorizontalAlignment="Left">
+                            <TextBlock Text="Zal" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource Blue}" />
+                        </Border>
+                    </DockPanel>
+                </Border>
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="248" />
+                    </Grid.ColumnDefinitions>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly" Padding="10">
+                        <ItemsControl x:Name="TableCards">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Tag="{Binding}" Click="OpenTable" MinHeight="102" Margin="0,0,8,8"
+                                            AutomationProperties.Name="{Binding Name}" ToolTip="{Binding Name}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource Cell}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasOrder}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource Selection}" />
+                                                        <Setter Property="BorderBrush" Value="{StaticResource Blue}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <DockPanel LastChildFill="True">
+                                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding TotalText}" Foreground="{StaticResource Blue}" HorizontalAlignment="Right" FontWeight="Bold" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding StateText}" Foreground="{StaticResource Muted}" Margin="0,5,0,0" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <Border Grid.Column="1" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1,0,1,1">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Top" Background="{StaticResource Header}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="12">
+                                <TextBlock x:Name="HallSummary" Text="Açıq masalar" FontWeight="SemiBold" />
+                            </Border>
+                            <ScrollViewer PanningMode="VerticalOnly" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl x:Name="OpenTableCards" Margin="6">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Tag="{Binding}" Click="OpenTable" Style="{StaticResource Cell}" MinHeight="62" Margin="0,0,0,6">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding TotalText}" Foreground="{StaticResource Blue}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                </DockPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <Grid x:Name="HallMenu" Visibility="Collapsed" Background="{StaticResource Canvas}">
+                <Grid.RowDefinitions><RowDefinition Height="64"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="12,4,6,4">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Click="ToggleHallMenu" Width="156" Height="52"
+                                AutomationProperties.Name="Zala qayıt" ToolTip="Zala qayıt">
+                            <Image Source="Assets/promar-on.png" Width="130" />
+                        </Button>
+                        <TextBlock Text="Menyu" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
+                <Border Grid.Row="1" Padding="16" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top"
+                        Width="355" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4">
+                    <StackPanel>
+                        <TextBlock Text="Yerli servis" FontSize="17" FontWeight="SemiBold" />
+                        <Button Margin="0,12,0,0" Click="ReloadHall" Content="Masa və kataloqu yenilə" />
+                        <Button Margin="0,8,0,0" Click="SyncCatalog" Content="Sinxronlaşdır" />
+                        <TextBlock Text="Servis açarı" Margin="0,16,0,5" />
+                        <PasswordBox x:Name="AccessKey" Height="48" Padding="8" AutomationProperties.Name="Servis açarı" />
+                        <Button Margin="0,8,0,0" Click="SaveKey" Content="Bu sessiyaya tətbiq et" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="OrderView" Visibility="Collapsed" SizeChanged="OrderSizeChanged">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="LedgerColumn" Width="360" MinWidth="224" />
+                    <ColumnDefinition Width="*" MinWidth="245" />
+                    <ColumnDefinition x:Name="OperationsColumn" Width="76" />
+                </Grid.ColumnDefinitions>
+                <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="64" />
+                            <RowDefinition Height="34" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="64" />
+                        </Grid.RowDefinitions>
+                        <Border Background="{StaticResource Header}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,2" Padding="10,6">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="OrderTitle" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock Text="Zal · Sifariş" FontSize="12" Foreground="{StaticResource Muted}" />
+                            </StackPanel>
+                        </Border>
+                        <Grid Grid.Row="1" Background="{StaticResource Canvas}" Margin="0,0,1,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" /><ColumnDefinition Width="35" />
+                                <ColumnDefinition Width="55" /><ColumnDefinition Width="63" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Məhsul" Margin="9,0,0,0" VerticalAlignment="Center" FontSize="12" />
+                            <TextBlock Grid.Column="1" Text="Say" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" />
+                            <TextBlock Grid.Column="2" Text="Qiymət" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" />
+                            <TextBlock Grid.Column="3" Text="Məbləğ" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12" />
+                        </Grid>
+                        <ListBox Grid.Row="2" x:Name="OrderLines" SelectionChanged="OrderSelectionChanged"
+                                 BorderThickness="0" Background="{StaticResource Surface}"
+                                 ScrollViewer.PanningMode="VerticalOnly" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 AutomationProperties.Name="Sifariş sətirləri">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" /><ColumnDefinition Width="35" />
+                                            <ColumnDefinition Width="55" /><ColumnDefinition Width="55" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding DestinationText}" FontSize="11" Foreground="{StaticResource Muted}" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding Quantity}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="{Binding UnitPriceText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" Text="{Binding AmountText}" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <Border Grid.Row="3" Background="{StaticResource Header}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="10">
+                            <DockPanel>
+                                <TextBlock x:Name="OrderTotal" DockPanel.Dock="Right" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource Blue}" VerticalAlignment="Center" />
+                                <TextBlock Text="Yekun" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+                <Border Grid.Column="1" BorderBrush="{StaticResource Line}" BorderThickness="0,1,1,1">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition x:Name="CategoryRow" Height="*" />
+                            <RowDefinition x:Name="ProductRow" Height="0" />
+                        </Grid.RowDefinitions>
+                        <ScrollViewer x:Name="CategoryScroll" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
+                            <ItemsControl x:Name="Categories" />
+                        </ScrollViewer>
+                        <Grid Grid.Row="1">
+                            <Grid.RowDefinitions>
+                                <RowDefinition x:Name="SeamRow" Height="0" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#A4BED5" Offset="0" />
+                                        <GradientStop Color="#E3EDF6" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            </Border>
+                            <ScrollViewer Grid.Row="1" x:Name="ProductScroll" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
+                                <ItemsControl x:Name="Products" VerticalAlignment="Top">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Tag="{Binding}" Click="AddProduct" Style="{StaticResource Cell}"
+                                                    Height="69" AutomationProperties.Name="{Binding Name}" ToolTip="{Binding Name}">
+                                                <DockPanel>
+                                                    <Border DockPanel.Dock="Bottom" HorizontalAlignment="Right" Padding="4,2"
+                                                            Background="{StaticResource Sand}" CornerRadius="3">
+                                                        <TextBlock Text="{Binding PriceText}" Foreground="{StaticResource SandInk}" FontSize="12" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                                                </DockPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                    </Grid>
+                </Border>
+                <Border Grid.Column="2" Background="{StaticResource Canvas}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,1,1">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Height="64" Padding="5">
+                            <DockPanel>
+                                <Button x:Name="OperationsToggle" DockPanel.Dock="Right" Style="{StaticResource Pill}" Click="ToggleOperations"
+                                        AutomationProperties.Name="Əməliyyatlar panelini aç" ToolTip="Əməliyyatlar panelini aç">
+                                    <Image x:Name="OperationsMark" Source="Assets/o-off.png" Width="38" />
+                                </Button>
+                                <Image x:Name="OperationsLogo" Source="Assets/promar-on.png" Margin="4,0,8,0" Stretch="Uniform" Visibility="Collapsed" />
+                            </DockPanel>
+                        </Border>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
+                            <StackPanel x:Name="OperationsActions" Margin="5,8" />
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <Border x:Name="CheckoutOverlay" Visibility="Collapsed" Background="#880E263A" KeyboardNavigation.TabNavigation="Cycle">
+                <Border Width="408" Padding="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8">
+                    <StackPanel>
+                        <TextBlock Text="Ödəniş" FontWeight="SemiBold" FontSize="21" Margin="0,0,0,8" />
+                        <Border Background="{StaticResource Header}" Padding="12" CornerRadius="4" Margin="0,0,0,12">
+                            <DockPanel>
+                                <TextBlock x:Name="CheckoutTotal" DockPanel.Dock="Right" FontSize="25" FontWeight="Bold" Foreground="{StaticResource Blue}" />
+                                <TextBlock Text="Ödəniləcək məbləğ" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+                        <UniformGrid Columns="2">
+                            <Button x:Name="CashChoice" Margin="0,0,4,0" Content="Nağd" Click="ChooseCash" />
+                            <Button x:Name="CardChoice" Margin="4,0,0,0" Content="Kart" Click="ChooseCard" />
+                        </UniformGrid>
+                        <TextBlock x:Name="CheckoutMessage" TextWrapping="Wrap" Foreground="{StaticResource Danger}" Margin="0,8,0,0" Visibility="Collapsed" />
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="1.5*"/></Grid.ColumnDefinitions>
+                            <Button x:Name="CheckoutCancel" Content="İmtina" MinHeight="60" Margin="0,0,4,0" Click="CloseCheckout" />
+                            <Button x:Name="CheckoutConfirm" Grid.Column="1" Content="Ödənişi təsdiqlə" MinHeight="60" Margin="4,0,0,0"
+                                    Style="{StaticResource Primary}" Click="ConfirmCheckout" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Border>
+        </Grid>
+        <Border Grid.Row="1" x:Name="StatusBar" Visibility="Collapsed" Background="{StaticResource Surface}"
+                BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="8,4">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Bağla" Click="DismissStatus" />
+                <TextBlock x:Name="StatusText" VerticalAlignment="Center" Margin="4,0,8,0" TextWrapping="Wrap" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

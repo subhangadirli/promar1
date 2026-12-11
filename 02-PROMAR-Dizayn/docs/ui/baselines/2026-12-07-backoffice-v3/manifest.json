@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 1,
+  "version": "2026-12-07-backoffice-v3",
+  "status": "complete",
+  "createdUTC": "2026-12-07T16:52:24.430Z",
+  "purpose": "Owner-approved independent 8086 desktop Personal employee/account list scope (forms are still candidate); browser-local demo; waiter v6 unaffected.",
+  "reference": {
+    "source": "work/backoffice-design/index.html",
+    "snapshot": "source/work/backoffice-design/index.html",
+    "sha256": "36665c8518f25a5b2f80079734c79de2f46d320e6e15fd030ddc51f5933488fc",
+    "bytes": 13291
+  },
+  "uxStandard": {
+    "source": "work/waiter-video-design/PROMAR-POS-UX-STANDARD.md",
+    "snapshot": "PROMAR-POS-UX-STANDARD.md",
+    "sha256": "9c644273ab36dc3e529d3f824d59f7acf4315f9761676b946a10c79faadc71df",
+    "bytes": 79383
+  },
+  "sources": [
+    {
+      "source": "work/backoffice-design/index.html",
+      "snapshot": "source/work/backoffice-design/index.html",
+      "sha256": "36665c8518f25a5b2f80079734c79de2f46d320e6e15fd030ddc51f5933488fc",
+      "bytes": 13291
+    },
+    {
+      "source": "work/backoffice-design/style.css",
+      "snapshot": "source/work/backoffice-design/style.css",
+      "sha256": "75de7aa15658a509cb64d4128a611d72cb53bdd2540e88165e9003465c824670",
+      "bytes": 57481
+    },
+    {
+      "source": "work/backoffice-design/interaction.js",
+      "snapshot": "source/work/backoffice-design/interaction.js",
+      "sha256": "09db29bc0c62fc2475c146432acd02d297ea1b9d307826b586362b2e52ac83d8",
+      "bytes": 110647
+    },
+    {
+      "source": "work/backoffice-design/serve-local-backoffice.cjs",
+      "snapshot": "source/work/backoffice-design/serve-local-backoffice.cjs",
+      "sha256": "599f59fc15aae165b8e4cfd23018c9ae1c0ce54a5f2f5e8b2feb7c3070ace709",
+      "bytes": 2673
+    },
+    {
+      "source": "work/backoffice-design/verify-personal-live.cjs",
+      "snapshot": "source/work/backoffice-design/verify-personal-live.cjs",
+      "sha256": "87ab015cc0867733b50fc02465995f5ede4246a98e96ba2883a795351fc6d606",
+      "bytes": 11337
+    },
+    {
+      "source": "work/waiter-video-design/promar-logo.svg",
+      "snapshot": "source/work/waiter-video-design/promar-logo.svg",
+      "sha256": "b802735701cb5ced425146e8d7550efed4ac074f948f493b12811c5b26bf5422",
+      "bytes": 2724
+    },
+    {
+      "source": "work/promar-brand/Inter-VariableFont_opsz,wght.ttf",
+      "snapshot": "source/work/promar-brand/Inter-VariableFont_opsz,wght.ttf",
+      "sha256": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031",
+      "bytes": 876576
+    },
+    {
+      "source": "work/promar-brand/Inter-OFL.txt",
+      "snapshot": "source/work/promar-brand/Inter-OFL.txt",
+      "sha256": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57",
+      "bytes": 4377
+    },
+    {
+      "source": "outputs/promar-backoffice-personal-workers-concept.png",
+      "snapshot": "source/outputs/promar-backoffice-personal-workers-concept.png",
+      "sha256": "82f8643fb211373546b7d50525989088d255ce4ecc30709aec0edfa70daaa826",
+      "bytes": 122640
+    },
+    {
+      "source": "outputs/promar-backoffice-personal-users-concept.png",
+      "snapshot": "source/outputs/promar-backoffice-personal-users-concept.png",
+      "sha256": "ed89019164b71ca5985d6d594aca8c874129561c642930a7a31c9e8ec2e819c6",
+      "bytes": 81503
+    },
+    {
+      "source": "outputs/promar-backoffice-personal-concept.cjs",
+      "snapshot": "source/outputs/promar-backoffice-personal-concept.cjs",
+      "sha256": "75c0baee49bf63132ef182c251dabba0b34c9cdbe954fae09a42d83b54c07644",
+      "bytes": 10498
+    },
+    {
+      "source": "tools/ui/freeze-backoffice-baseline.cjs",
+      "snapshot": "source/tools/ui/freeze-backoffice-baseline.cjs",
+      "sha256": "def8662b0c6dffb449200715dd16d9a65355ae2c2ee3a683ccc1d31b807eee3e",
+      "bytes": 4350
+    },
+    {
+      "source": "outputs/promar-backoffice-personal-live-qa.json",
+      "snapshot": "source/outputs/promar-backoffice-personal-live-qa.json",
+      "sha256": "390c0c054a882a0a332b72c6919d8351e2cb6581b92235acf451fd7862b84949",
+      "bytes": 266228
+    }
+  ],
+  "renderProfile": {
+    "browser": "158.0.8127.108",
+    "node": "v24.22.3",
+    "deviceScaleFactor": 1,
+    "reducedMotion": "reduce",
+    "locale": "az-AZ",
+    "fixture": "isolated 13 fictional employees and 8 system accounts; selected employee-3/user-2; user browser data unchanged"
+  },
+  "conceptComparison": [
+    {
+      "state": "workers",
+      "differingPixels": 0,
+      "maxChannelDelta": 0,
+      "totalPixels": 1049088
+    },
+    {
+      "state": "users",
+      "differingPixels": 3,
+      "maxChannelDelta": 4,
+      "totalPixels": 1049088
+    }
+  ],
+  "cases": [
+    {
+      "id": "1366x768/workers",
+      "state": "workers",
+      "route": "employees",
+      "viewport": {
+        "width": 1366,
+        "height": 768,
+        "deviceScaleFactor": 1
+      },
+      "status": "captured",
+      "screenshot": "screens/1366x768/workers.png",
+      "sha256": "82f8643fb211373546b7d50525989088d255ce4ecc30709aec0edfa70daaa826",
+      "geometry": "geometry/1366x768/workers.json",
+      "geometrySha256": "fd40e7cdcf8cdcabe93c6fd6baca6c8b63f4b694308d0d54d4cce702166df6d7",
+      "counts": {
+        "elements": 127
+      }
+    },
+    {
+      "id": "1366x768/users",
+      "state": "users",
+      "route": "users",
+      "viewport": {
+        "width": 1366,
+        "height": 768,
+        "deviceScaleFactor": 1
+      },
+      "status": "captured",
+      "screenshot": "screens/1366x768/users.png",
+      "sha256": "6794f68401d9c5e861d8e99af5d8f9478149393030c2dfe5004a19e99f0e2379",
+      "geometry": "geometry/1366x768/users.json",
+      "geometrySha256": "fce41033cab39b022b67ad741687892a41a87f8dc3e9f717a001c1a209d1eae6",
+      "counts": {
+        "elements": 78
+      }
+    },
+    {
+      "id": "1024x768/workers",
+      "state": "workers",
+      "route": "employees",
+      "viewport": {
+        "width": 1024,
+        "height": 768,
+        "deviceScaleFactor": 1
+      },
+      "status": "captured",
+      "screenshot": "screens/1024x768/workers.png",
+      "sha256": "4b31c5791026c2e884cca8448ede195f793738e4322eab496112dadcd39221c1",
+      "geometry": "geometry/1024x768/workers.json",
+      "geometrySha256": "fd8a81aecb8ac384d600171edbbf03f03da2841e679407beef34fe6fb9ef87a4",
+      "counts": {
+        "elements": 127
+      }
+    },
+    {
+      "id": "1024x768/users",
+      "state": "users",
+      "route": "users",
+      "viewport": {
+        "width": 1024,
+        "height": 768,
+        "deviceScaleFactor": 1
+      },
+      "status": "captured",
+      "screenshot": "screens/1024x768/users.png",
+      "sha256": "0ffbb802334f52d5b45bb75610064fbaf10822f52bdcbb6ddc8ab736a7c8b86b",
+      "geometry": "geometry/1024x768/users.json",
+      "geometrySha256": "d9a468f391e000b43d66b3415b056fcd4db574e4d42c6663a377db939aec54e1",
+      "counts": {
+        "elements": 78
+      }
+    },
+    {
+      "id": "800x600/workers",
+      "state": "workers",
+      "route": "employees",
+      "viewport": {
+        "width": 800,
+        "height": 600,
+        "deviceScaleFactor": 1
+      },
+      "status": "captured",
+      "screenshot": "screens/800x600/workers.png",
+      "sha256": "3b012b5295214132bf83e4031838ee375fee7962d45c118228277186cf8ae1fc",
+      "geometry": "geometry/800x600/workers.json",
+      "geometrySha256": "3e9e80350d53a61f2b7e8075d62ee2cd4e97c6ee6761269c68d34225c461219c",
+      "counts": {
+        "elements": 127
+      }
+    },
+    {
+      "id": "800x600/users",
+      "state": "users",
+      "route": "users",
+      "viewport": {
+        "width": 800,
+        "height": 600,
+        "deviceScaleFactor": 1
+      },
+      "status": "captured",
+      "screenshot": "screens/800x600/users.png",
+      "sha256": "16de84d9aae219520da2abc8e9cceff2418db62b0356f7eb68f09cd78bc7e9b7",
+      "geometry": "geometry/800x600/users.json",
+      "geometrySha256": "31e36e3c384970a29d5ad33415e81a13fa537f243c937e1e76d7e14fa3201f38",
+      "counts": {
+        "elements": 78
+      }
+    }
+  ]
+}

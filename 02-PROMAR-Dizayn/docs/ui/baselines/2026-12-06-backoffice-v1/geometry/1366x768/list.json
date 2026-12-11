@@ -1,0 +1,1245 @@
+{
+  "schemaVersion": 1,
+  "id": "1366x768/list",
+  "state": "list",
+  "viewport": {
+    "width": 1366,
+    "height": 768,
+    "deviceScaleFactor": 1
+  },
+  "fixture": "seed 21 groups/138 products, first group Araqlar open, Nemiroff 1 l selected; product case new draft 000139, fields/recipe filled as verify-unslop-live.cjs",
+  "elements": [
+    {
+      "id": "HEADER:topbar:0:0",
+      "text": "İdarəetmə /Menyu və məhsullar",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 1366,
+        "height": 52
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "8px 12px",
+        "gap": "12px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "sidebar-toggle:1",
+      "text": null,
+      "rect": {
+        "x": 12,
+        "y": 9.5,
+        "width": 32,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "border": "1px solid rgba(0, 0, 0, 0)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "center"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": "true",
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "IMG:brand-logo:2:2",
+      "text": null,
+      "rect": {
+        "x": 56,
+        "y": 12.125,
+        "width": 140,
+        "height": 26.75
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "SPAN:module-context:3:3",
+      "text": "İdarəetmə /Menyu və məhsullar",
+      "rect": {
+        "x": 212,
+        "y": 17,
+        "width": 229.3125,
+        "height": 17
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "550",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px 0px 0px 16px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "sidebar:4",
+      "text": "Menyu və məhsullar",
+      "rect": {
+        "x": 0,
+        "y": 52,
+        "width": 224,
+        "height": 716
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(245, 247, 249)",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "A:nav-item:5:5",
+      "text": "Menyu və məhsullar",
+      "rect": {
+        "x": 8,
+        "y": 64,
+        "width": 207,
+        "height": 36
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "600",
+        "color": "rgb(5, 79, 150)",
+        "backgroundColor": "rgb(227, 239, 249)",
+        "border": "0px none rgb(5, 79, 150)",
+        "borderRadius": "4px",
+        "boxShadow": "rgb(5, 79, 150) 2px 0px 0px 0px inset",
+        "padding": "6px 10px",
+        "gap": "8px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "HEADER:products-heading products-toolbar:6:6",
+      "text": "Yeni məhsul\nYeni qrup\nFiltr\n21 qrup · 138 məhsul",
+      "rect": {
+        "x": 224,
+        "y": 52,
+        "width": 1142,
+        "height": 48
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "8px 12px",
+        "gap": "8px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "new-product:7",
+      "text": "Yeni məhsul",
+      "rect": {
+        "x": 236,
+        "y": 60,
+        "width": 122.390625,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "600",
+        "color": "rgb(255, 255, 255)",
+        "backgroundColor": "rgb(5, 79, 150)",
+        "border": "1px solid rgb(5, 79, 150)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 11px",
+        "gap": "6px",
+        "textAlign": "center"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "new-group:8",
+      "text": "Yeni qrup",
+      "rect": {
+        "x": 366.390625,
+        "y": 60,
+        "width": 105.46875,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "550",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(204, 213, 222)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 11px",
+        "gap": "6px",
+        "textAlign": "center"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "DIV:catalog-search:9:9",
+      "text": null,
+      "rect": {
+        "x": 479.859375,
+        "y": 60,
+        "width": 390,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(73, 100, 126)",
+        "backgroundColor": "rgb(246, 248, 250)",
+        "border": "1px solid rgb(204, 213, 222)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "0px 0px 0px 8px",
+        "gap": "6px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "filter:10",
+      "text": "Filtr",
+      "rect": {
+        "x": 877.859375,
+        "y": 60,
+        "width": 70.125,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "550",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(204, 213, 222)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 11px",
+        "gap": "6px",
+        "textAlign": "center"
+      },
+      "attributes": {
+        "ariaPressed": "false",
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "DIV:products-table-scroll:11:11",
+      "text": "Məhsul / qrup adı\tSistem ID-si\tQiymət (AZN)\tKart\n\nAraqlar\n4 məhsul\n\t\t\t\nQrup kartı\n\n\nMon-Ye 60 ml\n\t000001\t5,00\t\nKart\n\n\nNemiroff 1 l\n\t000002\t55,00\t\nKart\n\n\nNemiroff 500 ml\n\t000003\t35,",
+      "rect": {
+        "x": 224,
+        "y": 100,
+        "width": 1142,
+        "height": 636
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "THEAD::12:12",
+      "text": "Məhsul / qrup adı\tSistem ID-si\tQiymət (AZN)\tKart",
+      "rect": {
+        "x": 224,
+        "y": 100,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(70, 87, 106)",
+        "backgroundColor": "rgb(240, 243, 246)",
+        "border": "0px none rgb(70, 87, 106)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TH::13:13",
+      "text": "Məhsul / qrup adı",
+      "rect": {
+        "x": 224,
+        "y": 100,
+        "width": 760,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "500",
+        "color": "rgb(70, 87, 106)",
+        "backgroundColor": "rgb(240, 243, 246)",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "4px 12px",
+        "gap": "normal",
+        "textAlign": "left"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TH:tree-serial:14:14",
+      "text": "Sistem ID-si",
+      "rect": {
+        "x": 984,
+        "y": 100,
+        "width": 126,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "500",
+        "color": "rgb(89, 107, 125)",
+        "backgroundColor": "rgb(240, 243, 246)",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "4px 12px",
+        "gap": "normal",
+        "textAlign": "right"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TH:tree-price:15:15",
+      "text": "Qiymət (AZN)",
+      "rect": {
+        "x": 1110,
+        "y": 100,
+        "width": 144,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "500",
+        "color": "rgb(70, 87, 106)",
+        "backgroundColor": "rgb(240, 243, 246)",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "4px 14px",
+        "gap": "normal",
+        "textAlign": "right"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TH:tree-card-cell:16:16",
+      "text": "Kart",
+      "rect": {
+        "x": 1254,
+        "y": 100,
+        "width": 112,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "500",
+        "color": "rgb(70, 87, 106)",
+        "backgroundColor": "rgb(240, 243, 246)",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "2px 8px",
+        "gap": "normal",
+        "textAlign": "center"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group open:17:17",
+      "text": "Araqlar\n4 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 132,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(237, 241, 245)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "nemiroff-1:18",
+      "text": "Nemiroff 1 l\n\t000002\t55,00\t\nKart",
+      "rect": {
+        "x": 224,
+        "y": 196,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(227, 239, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TD::19:19",
+      "text": "Nemiroff 1 l",
+      "rect": {
+        "x": 224,
+        "y": 196,
+        "width": 760,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "rgb(5, 79, 150) 3px 0px 0px 0px inset, rgb(227, 231, 235) 0px -1px 0px 0px inset",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TD:tree-serial:20:20",
+      "text": "000002",
+      "rect": {
+        "x": 984,
+        "y": 196,
+        "width": 126,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "500",
+        "color": "rgb(5, 79, 150)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "rgb(227, 231, 235) 0px -1px 0px 0px inset",
+        "padding": "4px 12px",
+        "gap": "normal",
+        "textAlign": "right"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TD:tree-price:21:21",
+      "text": "55,00",
+      "rect": {
+        "x": 1110,
+        "y": 196,
+        "width": 144,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "500",
+        "color": "rgb(5, 79, 150)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "rgb(227, 231, 235) 0px -1px 0px 0px inset",
+        "padding": "4px 14px",
+        "gap": "normal",
+        "textAlign": "right"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TD:tree-card-cell:22:22",
+      "text": "Kart",
+      "rect": {
+        "x": 1254,
+        "y": 196,
+        "width": 112,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "rgb(227, 231, 235) 0px -1px 0px 0px inset",
+        "padding": "2px 8px",
+        "gap": "normal",
+        "textAlign": "center"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:23:23",
+      "text": "Desertlər\n1 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 292,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:24:24",
+      "text": "Əlavələr\n6 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 324,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:25:25",
+      "text": "Fast food\n16 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 356,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:26:26",
+      "text": "İsti içkilər\n8 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 388,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:27:27",
+      "text": "İsti yeməklər\n21 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 420,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:28:28",
+      "text": "Likor\n2 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 452,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:29:29",
+      "text": "Meyvə assorti\n2 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 484,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:30:30",
+      "text": "Meyvələr\n6 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 516,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:31:31",
+      "text": "Salatlar\n6 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 548,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:32:32",
+      "text": "Şorbalar\n6 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 580,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:33:33",
+      "text": "Soyuq qəlyanaltılar\n6 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 612,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:34:34",
+      "text": "İsti qəlyanaltılar\n6 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 644,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:35:35",
+      "text": "Kabablar\n6 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 676,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:36:36",
+      "text": "Balıq yeməkləri\n6 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 708,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:37:37",
+      "text": "Qarnirlər\n6 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 740,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:38:38",
+      "text": "Çörəklər\n6 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 772,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:39:39",
+      "text": "Soyuq içkilər\n6 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 804,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:40:40",
+      "text": "Şirələr\n6 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 836,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:41:41",
+      "text": "Pivələr\n6 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 868,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "TR:tree-group:42:42",
+      "text": "Şərablar\n6 məhsul\n\t\t\t\nQrup kartı",
+      "rect": {
+        "x": 224,
+        "y": 900,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(23, 37, 54)",
+        "backgroundColor": "rgb(247, 248, 249)",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    },
+    {
+      "id": "FOOTER:catalog-status:43:43",
+      "text": "Seçilib: Nemiroff 1 l · 000002\n↑↓ Seç   Enter Kartı aç",
+      "rect": {
+        "x": 224,
+        "y": 736,
+        "width": 1142,
+        "height": 32
+      },
+      "style": {
+        "font": "",
+        "fontWeight": "400",
+        "color": "rgb(89, 107, 125)",
+        "backgroundColor": "rgb(245, 247, 249)",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "4px 12px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "ariaPressed": null,
+        "ariaExpanded": null,
+        "readonly": false,
+        "disabled": false
+      }
+    }
+  ]
+}

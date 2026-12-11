@@ -1,0 +1,2172 @@
+{
+  "schemaVersion": 1,
+  "id": "1024x768/workers",
+  "state": "workers",
+  "viewport": {
+    "width": 1024,
+    "height": 768,
+    "deviceScaleFactor": 1
+  },
+  "fixture": "Isolated 13 fictional employees/8 accounts, employee-3/user-2 selected; actual user browser storage unchanged. verify-personal-live.cjs",
+  "elements": [
+    {
+      "id": "topbar:0",
+      "text": "İdarəetmə / Personal /İşçilər",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "width": 1024,
+        "height": 52
+      },
+      "style": {
+        "background": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "brand-header-cell:1",
+      "text": "",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "width": 224,
+        "height": 51
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "sidebar:2",
+      "text": "Menyu və məhsullarPersonalİşçilərİstifadəçilərServisAvadanlıqlarDatabase",
+      "box": {
+        "x": 0,
+        "y": 52,
+        "width": 224,
+        "height": 716
+      },
+      "style": {
+        "background": "rgb(245, 247, 249)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "nav-item nav-parent nav-inactive:3",
+      "text": "Menyu və məhsullar",
+      "box": {
+        "x": 8,
+        "y": 64,
+        "width": 207,
+        "height": 36
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "borderRadius": "4px"
+      }
+    },
+    {
+      "id": "nav-item nav-parent nav-personal:4",
+      "text": "Personal",
+      "box": {
+        "x": 8,
+        "y": 100,
+        "width": 207,
+        "height": 36
+      },
+      "style": {
+        "background": "rgb(240, 243, 246)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "borderRadius": "4px"
+      }
+    },
+    {
+      "id": "nav-sub-link:5",
+      "text": "İşçilər",
+      "box": {
+        "x": 35,
+        "y": 140,
+        "width": 180,
+        "height": 32
+      },
+      "style": {
+        "background": "rgb(227, 239, 249)",
+        "color": "rgb(5, 79, 150)",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "borderRadius": "4px"
+      }
+    },
+    {
+      "id": "nav-sub-link:6",
+      "text": "İstifadəçilər",
+      "box": {
+        "x": 35,
+        "y": 174,
+        "width": 180,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "450",
+        "borderRadius": "4px"
+      }
+    },
+    {
+      "id": "nav-item nav-parent nav-service nav-inactive:7",
+      "text": "Servis",
+      "box": {
+        "x": 8,
+        "y": 210,
+        "width": 207,
+        "height": 36
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "borderRadius": "4px"
+      }
+    },
+    {
+      "id": "products-heading products-toolbar:8",
+      "text": "Yeni işçiVəzifəStatus13 işçi · 12 aktiv · 8 hesab",
+      "box": {
+        "x": 224,
+        "y": 52,
+        "width": 800,
+        "height": 48
+      },
+      "style": {
+        "background": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "catalog-btn primary:9",
+      "text": "Yeni işçi",
+      "box": {
+        "x": 236,
+        "y": 60,
+        "width": 98.046875,
+        "height": 32
+      },
+      "style": {
+        "background": "rgb(5, 79, 150)",
+        "color": "rgb(255, 255, 255)",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "borderRadius": "4px"
+      }
+    },
+    {
+      "id": "catalog-search:10",
+      "text": "",
+      "box": {
+        "x": 342.046875,
+        "y": 60,
+        "width": 370,
+        "height": 32
+      },
+      "style": {
+        "background": "rgb(246, 248, 250)",
+        "color": "rgb(73, 100, 126)",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "borderRadius": "4px"
+      }
+    },
+    {
+      "id": "catalog-btn secondary:11",
+      "text": "Vəzifə",
+      "box": {
+        "x": 720.046875,
+        "y": 60,
+        "width": 85.03125,
+        "height": 32
+      },
+      "style": {
+        "background": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "550",
+        "borderRadius": "4px"
+      }
+    },
+    {
+      "id": "catalog-btn secondary:12",
+      "text": "Status",
+      "box": {
+        "x": 813.078125,
+        "y": 60,
+        "width": 85.890625,
+        "height": 32
+      },
+      "style": {
+        "background": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "550",
+        "borderRadius": "4px"
+      }
+    },
+    {
+      "id": "products-table-scroll:13",
+      "text": "Sistem ID-siAd, soyadVəzifəŞöbəTelefonİşçi statusuSistem girişiKart000001Elvin MəmmədovMenecerİdarəe",
+      "box": {
+        "x": 224,
+        "y": 100,
+        "width": 800,
+        "height": 636
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-id:14",
+      "text": "Sistem ID-si",
+      "box": {
+        "x": 224,
+        "y": 100,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgb(240, 243, 246)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "12px",
+        "fontWeight": "500",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-name:15",
+      "text": "Ad, soyad",
+      "box": {
+        "x": 328,
+        "y": 100,
+        "width": 184,
+        "height": 32
+      },
+      "style": {
+        "background": "rgb(240, 243, 246)",
+        "color": "rgb(70, 87, 106)",
+        "fontSize": "12px",
+        "fontWeight": "450",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-role:16",
+      "text": "Vəzifə",
+      "box": {
+        "x": 512,
+        "y": 100,
+        "width": 136,
+        "height": 32
+      },
+      "style": {
+        "background": "rgb(240, 243, 246)",
+        "color": "rgb(70, 87, 106)",
+        "fontSize": "12px",
+        "fontWeight": "500",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-dept:17",
+      "text": "Şöbə",
+      "box": {
+        "x": 648,
+        "y": 100,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgb(240, 243, 246)",
+        "color": "rgb(70, 87, 106)",
+        "fontSize": "12px",
+        "fontWeight": "500",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-phone:18",
+      "text": "Telefon",
+      "box": {
+        "x": 752,
+        "y": 100,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgb(240, 243, 246)",
+        "color": "rgb(70, 87, 106)",
+        "fontSize": "12px",
+        "fontWeight": "500",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-state:19",
+      "text": "İşçi statusu",
+      "box": {
+        "x": 856,
+        "y": 100,
+        "width": 102,
+        "height": 32
+      },
+      "style": {
+        "background": "rgb(240, 243, 246)",
+        "color": "rgb(70, 87, 106)",
+        "fontSize": "12px",
+        "fontWeight": "500",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-access:20",
+      "text": "Sistem girişi",
+      "box": {
+        "x": 958,
+        "y": 100,
+        "width": 22,
+        "height": 32
+      },
+      "style": {
+        "background": "rgb(240, 243, 246)",
+        "color": "rgb(70, 87, 106)",
+        "fontSize": "12px",
+        "fontWeight": "500",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-action:21",
+      "text": "Kart",
+      "box": {
+        "x": 980,
+        "y": 100,
+        "width": 44,
+        "height": 32
+      },
+      "style": {
+        "background": "rgb(240, 243, 246)",
+        "color": "rgb(70, 87, 106)",
+        "fontSize": "12px",
+        "fontWeight": "500",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-id:22",
+      "text": "000001",
+      "box": {
+        "x": 224,
+        "y": 132,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:23",
+      "text": "Elvin Məmmədov",
+      "box": {
+        "x": 328,
+        "y": 132,
+        "width": 184,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:24",
+      "text": "Menecer",
+      "box": {
+        "x": 512,
+        "y": 132,
+        "width": 136,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:25",
+      "text": "İdarəetmə",
+      "box": {
+        "x": 648,
+        "y": 132,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-muted p-phone:26",
+      "text": "050 ••• •• 41",
+      "box": {
+        "x": 752,
+        "y": 132,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "12px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:27",
+      "text": "Aktiv",
+      "box": {
+        "x": 856,
+        "y": 132,
+        "width": 102,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:28",
+      "text": "POS + Back-office",
+      "box": {
+        "x": 958,
+        "y": 132,
+        "width": 22,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-action:29",
+      "text": "",
+      "box": {
+        "x": 980,
+        "y": 132,
+        "width": 44,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-id:30",
+      "text": "000002",
+      "box": {
+        "x": 224,
+        "y": 164,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:31",
+      "text": "Aysel Həsənova",
+      "box": {
+        "x": 328,
+        "y": 164,
+        "width": 184,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:32",
+      "text": "Kassir",
+      "box": {
+        "x": 512,
+        "y": 164,
+        "width": 136,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:33",
+      "text": "Kassa",
+      "box": {
+        "x": 648,
+        "y": 164,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-muted p-phone:34",
+      "text": "055 ••• •• 28",
+      "box": {
+        "x": 752,
+        "y": 164,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "12px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:35",
+      "text": "Aktiv",
+      "box": {
+        "x": 856,
+        "y": 164,
+        "width": 102,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:36",
+      "text": "POS + Back-office",
+      "box": {
+        "x": 958,
+        "y": 164,
+        "width": 22,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-action:37",
+      "text": "",
+      "box": {
+        "x": 980,
+        "y": 164,
+        "width": 44,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-id:38",
+      "text": "000003",
+      "box": {
+        "x": 224,
+        "y": 196,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:39",
+      "text": "Murad Əliyev",
+      "box": {
+        "x": 328,
+        "y": 196,
+        "width": 184,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:40",
+      "text": "Ofisiant",
+      "box": {
+        "x": 512,
+        "y": 196,
+        "width": 136,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:41",
+      "text": "Zal",
+      "box": {
+        "x": 648,
+        "y": 196,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-muted p-phone:42",
+      "text": "050 ••• •• 36",
+      "box": {
+        "x": 752,
+        "y": 196,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "12px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:43",
+      "text": "Aktiv",
+      "box": {
+        "x": 856,
+        "y": 196,
+        "width": 102,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:44",
+      "text": "POS",
+      "box": {
+        "x": 958,
+        "y": 196,
+        "width": 22,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-action:45",
+      "text": "",
+      "box": {
+        "x": 980,
+        "y": 196,
+        "width": 44,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-id:46",
+      "text": "000004",
+      "box": {
+        "x": 224,
+        "y": 228,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:47",
+      "text": "Nigar İbrahimova",
+      "box": {
+        "x": 328,
+        "y": 228,
+        "width": 184,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:48",
+      "text": "Ofisiant",
+      "box": {
+        "x": 512,
+        "y": 228,
+        "width": 136,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:49",
+      "text": "Zal",
+      "box": {
+        "x": 648,
+        "y": 228,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-muted p-phone:50",
+      "text": "051 ••• •• 72",
+      "box": {
+        "x": 752,
+        "y": 228,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "12px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:51",
+      "text": "Aktiv",
+      "box": {
+        "x": 856,
+        "y": 228,
+        "width": 102,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:52",
+      "text": "POS",
+      "box": {
+        "x": 958,
+        "y": 228,
+        "width": 22,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-action:53",
+      "text": "",
+      "box": {
+        "x": 980,
+        "y": 228,
+        "width": 44,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-id:54",
+      "text": "000005",
+      "box": {
+        "x": 224,
+        "y": 260,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:55",
+      "text": "Rəşad Quliyev",
+      "box": {
+        "x": 328,
+        "y": 260,
+        "width": 184,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:56",
+      "text": "Ofisiant",
+      "box": {
+        "x": 512,
+        "y": 260,
+        "width": 136,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:57",
+      "text": "Zal",
+      "box": {
+        "x": 648,
+        "y": 260,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-muted p-phone:58",
+      "text": "070 ••• •• 14",
+      "box": {
+        "x": 752,
+        "y": 260,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "12px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:59",
+      "text": "Aktiv",
+      "box": {
+        "x": 856,
+        "y": 260,
+        "width": 102,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:60",
+      "text": "POS",
+      "box": {
+        "x": 958,
+        "y": 260,
+        "width": 22,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-action:61",
+      "text": "",
+      "box": {
+        "x": 980,
+        "y": 260,
+        "width": 44,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-id:62",
+      "text": "000006",
+      "box": {
+        "x": 224,
+        "y": 292,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:63",
+      "text": "Samir Abbasov",
+      "box": {
+        "x": 328,
+        "y": 292,
+        "width": 184,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:64",
+      "text": "Baş aşpaz",
+      "box": {
+        "x": 512,
+        "y": 292,
+        "width": 136,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:65",
+      "text": "Mətbəx",
+      "box": {
+        "x": 648,
+        "y": 292,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-muted p-phone:66",
+      "text": "055 ••• •• 83",
+      "box": {
+        "x": 752,
+        "y": 292,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "12px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:67",
+      "text": "Aktiv",
+      "box": {
+        "x": 856,
+        "y": 292,
+        "width": 102,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:68",
+      "text": "Hesab yoxdur",
+      "box": {
+        "x": 958,
+        "y": 292,
+        "width": 22,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-action:69",
+      "text": "",
+      "box": {
+        "x": 980,
+        "y": 292,
+        "width": 44,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-id:70",
+      "text": "000007",
+      "box": {
+        "x": 224,
+        "y": 324,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:71",
+      "text": "Leyla Rzayeva",
+      "box": {
+        "x": 328,
+        "y": 324,
+        "width": 184,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:72",
+      "text": "Aşpaz",
+      "box": {
+        "x": 512,
+        "y": 324,
+        "width": 136,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:73",
+      "text": "Mətbəx",
+      "box": {
+        "x": 648,
+        "y": 324,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-muted p-phone:74",
+      "text": "050 ••• •• 57",
+      "box": {
+        "x": 752,
+        "y": 324,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "12px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:75",
+      "text": "Aktiv",
+      "box": {
+        "x": 856,
+        "y": 324,
+        "width": 102,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:76",
+      "text": "Hesab yoxdur",
+      "box": {
+        "x": 958,
+        "y": 324,
+        "width": 22,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-action:77",
+      "text": "",
+      "box": {
+        "x": 980,
+        "y": 324,
+        "width": 44,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-id:78",
+      "text": "000008",
+      "box": {
+        "x": 224,
+        "y": 356,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:79",
+      "text": "Orxan Hüseynov",
+      "box": {
+        "x": 328,
+        "y": 356,
+        "width": 184,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:80",
+      "text": "Aşpaz köməkçisi",
+      "box": {
+        "x": 512,
+        "y": 356,
+        "width": 136,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:81",
+      "text": "Mətbəx",
+      "box": {
+        "x": 648,
+        "y": 356,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-muted p-phone:82",
+      "text": "—",
+      "box": {
+        "x": 752,
+        "y": 356,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "12px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:83",
+      "text": "Aktiv",
+      "box": {
+        "x": 856,
+        "y": 356,
+        "width": 102,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:84",
+      "text": "Hesab yoxdur",
+      "box": {
+        "x": 958,
+        "y": 356,
+        "width": 22,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-action:85",
+      "text": "",
+      "box": {
+        "x": 980,
+        "y": 356,
+        "width": 44,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-id:86",
+      "text": "000009",
+      "box": {
+        "x": 224,
+        "y": 388,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:87",
+      "text": "Kənan Səfərov",
+      "box": {
+        "x": 328,
+        "y": 388,
+        "width": 184,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:88",
+      "text": "Barmen",
+      "box": {
+        "x": 512,
+        "y": 388,
+        "width": 136,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:89",
+      "text": "Bar",
+      "box": {
+        "x": 648,
+        "y": 388,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-muted p-phone:90",
+      "text": "077 ••• •• 24",
+      "box": {
+        "x": 752,
+        "y": 388,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "12px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:91",
+      "text": "Aktiv",
+      "box": {
+        "x": 856,
+        "y": 388,
+        "width": 102,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:92",
+      "text": "POS",
+      "box": {
+        "x": 958,
+        "y": 388,
+        "width": 22,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-action:93",
+      "text": "",
+      "box": {
+        "x": 980,
+        "y": 388,
+        "width": 44,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-id:94",
+      "text": "000010",
+      "box": {
+        "x": 224,
+        "y": 420,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:95",
+      "text": "Sevinc Əhmədova",
+      "box": {
+        "x": 328,
+        "y": 420,
+        "width": 184,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:96",
+      "text": "Xadimə",
+      "box": {
+        "x": 512,
+        "y": 420,
+        "width": 136,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:97",
+      "text": "Təmizlik",
+      "box": {
+        "x": 648,
+        "y": 420,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-muted p-phone:98",
+      "text": "—",
+      "box": {
+        "x": 752,
+        "y": 420,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "12px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:99",
+      "text": "Aktiv",
+      "box": {
+        "x": 856,
+        "y": 420,
+        "width": 102,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:100",
+      "text": "Hesab yoxdur",
+      "box": {
+        "x": 958,
+        "y": 420,
+        "width": 22,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-action:101",
+      "text": "",
+      "box": {
+        "x": 980,
+        "y": 420,
+        "width": 44,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-id:102",
+      "text": "000011",
+      "box": {
+        "x": 224,
+        "y": 452,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:103",
+      "text": "Tural Musayev",
+      "box": {
+        "x": 328,
+        "y": 452,
+        "width": 184,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:104",
+      "text": "Qabyuyan",
+      "box": {
+        "x": 512,
+        "y": 452,
+        "width": 136,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:105",
+      "text": "Mətbəx",
+      "box": {
+        "x": 648,
+        "y": 452,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-muted p-phone:106",
+      "text": "—",
+      "box": {
+        "x": 752,
+        "y": 452,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "12px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:107",
+      "text": "Aktiv",
+      "box": {
+        "x": 856,
+        "y": 452,
+        "width": 102,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:108",
+      "text": "Hesab yoxdur",
+      "box": {
+        "x": 958,
+        "y": 452,
+        "width": 22,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-action:109",
+      "text": "",
+      "box": {
+        "x": 980,
+        "y": 452,
+        "width": 44,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-id:110",
+      "text": "000012",
+      "box": {
+        "x": 224,
+        "y": 484,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:111",
+      "text": "Günel Cəfərova",
+      "box": {
+        "x": 328,
+        "y": 484,
+        "width": 184,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:112",
+      "text": "Anbardar",
+      "box": {
+        "x": 512,
+        "y": 484,
+        "width": 136,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:113",
+      "text": "Anbar",
+      "box": {
+        "x": 648,
+        "y": 484,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-muted p-phone:114",
+      "text": "050 ••• •• 11",
+      "box": {
+        "x": 752,
+        "y": 484,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "12px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:115",
+      "text": "Aktiv",
+      "box": {
+        "x": 856,
+        "y": 484,
+        "width": 102,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:116",
+      "text": "Back-office",
+      "box": {
+        "x": 958,
+        "y": 484,
+        "width": 22,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-action:117",
+      "text": "",
+      "box": {
+        "x": 980,
+        "y": 484,
+        "width": 44,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-id:118",
+      "text": "000013",
+      "box": {
+        "x": 224,
+        "y": 516,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:119",
+      "text": "Fərid Nəsirov",
+      "box": {
+        "x": 328,
+        "y": 516,
+        "width": 184,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:120",
+      "text": "Ofisiant",
+      "box": {
+        "x": 512,
+        "y": 516,
+        "width": 136,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:121",
+      "text": "Zal",
+      "box": {
+        "x": 648,
+        "y": 516,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-muted p-phone:122",
+      "text": "—",
+      "box": {
+        "x": 752,
+        "y": 516,
+        "width": 104,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "12px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:123",
+      "text": "Passiv",
+      "box": {
+        "x": 856,
+        "y": 516,
+        "width": 102,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "TD:124",
+      "text": "POS · bloklanıb",
+      "box": {
+        "x": 958,
+        "y": 516,
+        "width": 22,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "p-action:125",
+      "text": "",
+      "box": {
+        "x": 980,
+        "y": 516,
+        "width": 44,
+        "height": 32
+      },
+      "style": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    },
+    {
+      "id": "catalog-status:126",
+      "text": "Seçilib: Murad Əliyev · 000003↑↓ Seç   Enter Kartı aç",
+      "box": {
+        "x": 224,
+        "y": 736,
+        "width": 800,
+        "height": 32
+      },
+      "style": {
+        "background": "rgb(245, 247, 249)",
+        "color": "rgb(89, 107, 125)",
+        "fontSize": "12px",
+        "fontWeight": "400",
+        "borderRadius": "0px"
+      }
+    }
+  ]
+}

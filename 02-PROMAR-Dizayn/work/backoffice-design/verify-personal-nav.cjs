@@ -1,0 +1,12 @@
+// Personal is the second section; catalog state remains independent.
+const assert=require('node:assert/strict');
+const {chromium}=require('C:/Users/Администратор/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+(async()=>{const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});try{
+  const p=await b.newPage({viewport:{width:1366,height:768}});await p.goto('http://localhost:8086/');
+  const parent=p.getByRole('button',{name:'Menyu və məhsullar',exact:true}),personal=p.getByRole('button',{name:'Personal',exact:true}),toggle=p.locator('#sidebar-toggle');
+  assert.deepEqual(await p.locator('#navigation>.nav-item').allTextContents(),['Menyu və məhsullar','Personal','Servis','Hesabat']);
+  await p.locator('#catalog-search').fill('Latte');await p.locator('.product-control').click();await personal.click();await p.waitForURL('**/#employees');await p.locator('#personal-subnav a[href="#employees"][aria-current=page]').waitFor();
+  assert.equal(await p.locator('.personal-row').count(),0);assert.equal(await personal.getAttribute('aria-expanded'),'true');assert.match(await p.locator('.module-context').innerText(),/İşçilər$/);
+  for(const [w,h] of [[1366,768],[1024,768],[800,600]]){await p.setViewportSize({width:w,height:h});await toggle.click();assert.equal(await personal.isVisible(),true);assert.equal((await personal.boundingBox()).width,36);assert.equal((await personal.boundingBox()).height,36);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),w);await parent.press('Enter');await p.waitForURL('**/#products');await p.locator('#catalog-search').waitFor();assert.equal(await p.locator('#catalog-search').inputValue(),'Latte');assert.match(await p.locator('.selected-status').innerText(),/Latte/);await personal.press('Enter');await p.waitForURL('**/#employees');await p.locator('.nav-personal[aria-current=page]').waitFor();assert.equal(await p.locator('.personal-row').count(),0);assert.equal(await toggle.getAttribute('aria-expanded'),'false');await toggle.click();}
+  await p.reload();assert.equal(await personal.getAttribute('aria-expanded'),'true');assert.equal(await p.locator('.personal-row').count(),0);console.log('PASS: Personal second, employee route, active rail and keyboard, return catalog selection/search, 1366/1024/800, reload.');
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

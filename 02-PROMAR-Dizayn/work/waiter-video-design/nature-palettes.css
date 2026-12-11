@@ -1,0 +1,180 @@
+/* Experimental palette layers over the frozen, approved 14px-seam POS.
+   Color craft informed by unslop — Damir Sokolovsky (@heydamir), CC BY 4.0.
+   No geometry, content, brand artwork or interaction changes. */
+
+/* 01 — Blue sea dragon: silver-gray, ocean blue, turquoise. */
+:root[data-nature-palette="sea-dragon"] {
+  --canvas:#dae5e8; --paper:#e1ebed; --surface:#f5f8f8; --surface-alt:#e7eef0;
+  --raised:#d9e6e9; --catalog-navigation:#c7dde1;
+  --ink:#182d36; --secondary:#284752; --muted:#42616b;
+  --line:#bacbd0; --line-strong:#8eacb8; --blue-line:#9bbdc6;
+  --interaction-blue:#12638b; --interaction-blue-deep:#0c4e70;
+  --accent-soft:#cce6ec; --blue-wash:#dcecf0;
+  --kitchen-fill:#78c5c5; --kitchen-hover:#65b9ba; --kitchen-border:#4fa8ac; --kitchen-on:#193c42;
+  --price-fill:#dcecef; --price-ink:#235467; --price-line:#b3cdd4;
+  --receipt-head:#e3ebed; --receipt-total:#d3e6ec;
+  --seam-shadow:#1b596b;
+}
+
+/* 02 — Morpho butterfly: slate, vivid cobalt and crisp blue-black ink. */
+:root[data-nature-palette="morpho"] {
+  --canvas:#d9e1eb; --paper:#e1e8f0; --surface:#f6f8fc; --surface-alt:#e8edf4;
+  --raised:#dbe5f2; --catalog-navigation:#afc8e8;
+  --ink:#14283f; --secondary:#273e5e; --muted:#435c79;
+  --line:#b8c8dc; --line-strong:#7898c2; --blue-line:#94b1d6;
+  --interaction-blue:#1257b8; --interaction-blue-deep:#143e80;
+  --accent-soft:#c7dff9; --blue-wash:#d7e5f8;
+  --kitchen-fill:#85b6ea; --kitchen-hover:#70a9e4; --kitchen-border:#6199d7; --kitchen-on:#142f55;
+  --price-fill:#dfe8f4; --price-ink:#174a86; --price-line:#b9cbe3;
+  --receipt-head:#dce5f1; --receipt-total:#ccdff5;
+  --seam-shadow:#183d78;
+}
+
+/* 03 — Hyacinth macaw: cobalt, warm ivory and an unmistakable golden cue. */
+:root[data-nature-palette="macaw"] {
+  --canvas:#e3e2da; --paper:#e8e8e1; --surface:#f9f6ef; --surface-alt:#f0ede5;
+  --raised:#e3e7e9; --catalog-navigation:#c7d9ec;
+  --ink:#213042; --secondary:#344b63; --muted:#506171;
+  --line:#c9cbd0; --line-strong:#93a5b9; --blue-line:#a1bfdc;
+  --interaction-blue:#075baa; --interaction-blue-deep:#073e78;
+  --accent-soft:#d4e6f9; --blue-wash:#e0eaf5;
+  --kitchen-fill:#e4b954; --kitchen-hover:#d9a944; --kitchen-border:#bb9137; --kitchen-on:#3a2b0c;
+  --price-fill:#eee8da; --price-ink:#5b4d32; --price-line:#d9cdb2;
+  --receipt-head:#e8e8e1; --receipt-total:#eaddbc;
+  --seam-shadow:#304e75;
+}
+
+/* 04 — Kingfisher: blue-green plumage, warm stone and a soft copper accent. */
+:root[data-nature-palette="kingfisher"] {
+  --canvas:#e4e4de; --paper:#ebe9e1; --surface:#f8f5ef; --surface-alt:#efede5;
+  --raised:#dfe8e9; --catalog-navigation:#b9d6df;
+  --ink:#24363d; --secondary:#315560; --muted:#4b6269;
+  --line:#c4ccc8; --line-strong:#8daeb4; --blue-line:#9abdc8;
+  --interaction-blue:#12658a; --interaction-blue-deep:#0b4e72;
+  --accent-soft:#cfe5eb; --blue-wash:#dcebef;
+  --kitchen-fill:#e9a879; --kitchen-hover:#df985f; --kitchen-border:#cc8551; --kitchen-on:#482b1a;
+  --price-fill:#efe4d7; --price-ink:#69472c; --price-line:#d9c4ad;
+  --receipt-head:#e5e8e2; --receipt-total:#d5e4e6;
+  --seam-shadow:#285967;
+}
+
+/* Second round: retain the user's original workspace and surface tint.
+   Put the additional colour only in interaction and price roles. */
+
+/* 05 — Blue poison dart frog: brilliant azure with dark, ink-like accents.
+   The dark price tags echo the animal's markings without adding actual patterns. */
+:root[data-nature-palette="dart-frog"] {
+  --canvas:#e3edf6; --surface:#f6f9fc; --surface-alt:#edf4fa;
+  --paper:#e9f2fa; --raised:#dce7f1; --catalog-navigation:#b8d8f8;
+  --ink:#162c45; --secondary:#233e5b; --muted:#425d79;
+  --line:#becfe2; --line-strong:#85a9ce; --blue-line:#92bbe3;
+  --interaction-blue:#084ebf; --interaction-blue-deep:#123c7c;
+  --accent-soft:#c2defa; --blue-wash:#d6e9f9;
+  --kitchen-fill:#6bb4f7; --kitchen-hover:#58a7f0; --kitchen-border:#509ce8; --kitchen-on:#102f4c;
+  --price-fill:#304660; --price-ink:#fff; --price-line:#304660;
+  --receipt-head:#e6eff8; --receipt-total:#cfe5fa;
+  --seam-shadow:#294c75;
+}
+
+/* 06 — Blue jay: frosty blue, silver-gray and small slate contrasts. */
+:root[data-nature-palette="blue-jay"] {
+  --canvas:#e3edf6; --surface:#f6f9fc; --surface-alt:#edf4fa;
+  --paper:#e9f2fa; --raised:#dce5ed; --catalog-navigation:#d1e6f5;
+  --ink:#1b2c3e; --secondary:#364b61; --muted:#466079;
+  --line:#c4d0dd; --line-strong:#9aafc3; --blue-line:#aac4dc;
+  --interaction-blue:#1b4b7a; --interaction-blue-deep:#173958;
+  --accent-soft:#cce2f6; --blue-wash:#dce9f4;
+  --kitchen-fill:#8ccdf9; --kitchen-hover:#7bc1f1; --kitchen-border:#68afe6; --kitchen-on:#102f4c;
+  --price-fill:#e3e9ef; --price-ink:#34495e; --price-line:#bfccd8;
+  --receipt-head:#e2eaf2; --receipt-total:#cee2f4;
+  --seam-shadow:#315373;
+}
+
+/* 07 — Peacock: keep the light PROMAR blue, add teal only to small feature roles. */
+:root[data-nature-palette="peacock"] {
+  --canvas:#e3edf6; --surface:#f6f9fc; --surface-alt:#edf4fa;
+  --paper:#e9f2fa; --raised:#e2edf5; --catalog-navigation:#cde5f5;
+  --ink:#172b40; --secondary:#274760; --muted:#426079;
+  --line:#c3d4e4; --line-strong:#92b4ca; --blue-line:#a4c9e9;
+  --interaction-blue:#075c86; --interaction-blue-deep:#07496c;
+  --accent-soft:#c6e4f5; --blue-wash:#d6e9f9;
+  --kitchen-fill:#6ebfc9; --kitchen-hover:#5ab2be; --kitchen-border:#529cae; --kitchen-on:#143943;
+  --price-fill:#dbeef1; --price-ink:#205464; --price-line:#afcdd6;
+  --receipt-head:#e9f2fa; --receipt-total:#d6e9f9;
+  --seam-shadow:#1f657f;
+}
+
+/* 08 — Blue sea star: preserve every broad PROMAR surface, try sand on the price tag. */
+:root[data-nature-palette="sea-star"] {
+  --canvas:#e3edf6; --surface:#f6f9fc; --surface-alt:#edf4fa;
+  --paper:#e9f2fa; --raised:#e4eff8; --catalog-navigation:#d1e6f5;
+  --ink:#172b40; --secondary:#274760; --muted:#426079;
+  --line:#c3d4e4; --line-strong:#94b5d0; --blue-line:#a4c9e9;
+  --interaction-blue:#0867bd; --interaction-blue-deep:#074f99;
+  --accent-soft:#c5e0fa; --blue-wash:#d6e9f9;
+  --kitchen-fill:#79bcf5; --kitchen-hover:#6bb8f6; --kitchen-border:#5ba6e4; --kitchen-on:#102f4c;
+  --price-fill:#f0e4d3; --price-ink:#69512d; --price-line:#d9c6a9;
+  --receipt-head:#e9f2fa; --receipt-total:#d6e9f9;
+  --seam-shadow:#054f96;
+}
+
+/* 09 — Betta: periwinkle accents within the blue family, not a purple canvas. */
+:root[data-nature-palette="betta"] {
+  --canvas:#e3edf6; --surface:#f6f9fc; --surface-alt:#edf4fa;
+  --paper:#e9f2fa; --raised:#e5e9f5; --catalog-navigation:#d6e7f7;
+  --ink:#172b40; --secondary:#30445f; --muted:#465d7b;
+  --line:#c6d0e4; --line-strong:#99afd1; --blue-line:#a4bbdd;
+  --interaction-blue:#2755a9; --interaction-blue-deep:#244685;
+  --accent-soft:#d4e2fa; --blue-wash:#dce7f9;
+  --kitchen-fill:#a7baeb; --kitchen-hover:#97ace2; --kitchen-border:#8299d5; --kitchen-on:#263b69;
+  --price-fill:#e1e3f7; --price-ink:#3d497d; --price-line:#bac3e3;
+  --receipt-head:#e9f2fa; --receipt-total:#d9e4f8;
+  --seam-shadow:#355584;
+}
+
+/* Role mappings; preserve all dimensions, focus outlines and semantic states. */
+:root[data-nature-palette] { --accent:var(--kitchen-fill); }
+:root[data-nature-palette] .receipt-compact-head,
+:root[data-nature-palette] .receipt-table thead { background:var(--receipt-head); }
+:root[data-nature-palette] .order-layout .receipt-total { background:var(--receipt-total); }
+:root[data-nature-palette] .receipt-table tr.selected td,
+:root[data-nature-palette] .receipt-table tr[aria-selected=true] td { border-bottom-color:var(--blue-line); }
+:root[data-nature-palette] .receipt-table tr.selected td:first-child,
+:root[data-nature-palette] .receipt-table tr[aria-selected=true] td:first-child { box-shadow:inset 4px 0 var(--interaction-blue); }
+:root[data-nature-palette] .receipt-table tr.selected .item-meta { color:var(--secondary); }
+:root[data-nature-palette] .catalog-products .catalog-separator {
+  background:linear-gradient(180deg, color-mix(in srgb,var(--seam-shadow) 28%,transparent) 0%, color-mix(in srgb,var(--seam-shadow) 15%,transparent) 3px, color-mix(in srgb,var(--seam-shadow) 4%,transparent) 8px, transparent 12px),var(--canvas);
+}
+:root[data-nature-palette] .catalog-products .product-price {
+  background:var(--price-fill); border-color:var(--price-line); color:var(--price-ink);
+}
+:root[data-nature-palette] .catalog-products .product-btn.active .product-price,
+:root[data-nature-palette] .catalog-products .product-btn[aria-pressed=true] .product-price {
+  background:var(--interaction-blue); border-color:var(--interaction-blue); color:#fff;
+}
+:root[data-nature-palette] .btn.accent,
+:root[data-nature-palette] .rail-command.rail-accent {
+  color:var(--kitchen-on); background:var(--kitchen-fill); border-color:var(--kitchen-border);
+}
+:root[data-nature-palette] .btn.accent:hover:not(:disabled),
+:root[data-nature-palette] .btn.accent:active:not(:disabled),
+:root[data-nature-palette] .rail-command.rail-accent:hover:not(:disabled) {
+  background:var(--kitchen-hover); color:var(--kitchen-on); border-color:var(--kitchen-border);
+}
+:root[data-nature-palette] .btn.secondary:hover:not(:disabled),
+:root[data-nature-palette] .btn:active:not(:disabled):not(.primary):not(.accent):not(.danger) { background:var(--accent-soft); }
+:root[data-nature-palette] .operations-panel .btn[data-action="catalog"][aria-pressed="true"] {
+  background:var(--interaction-blue-deep); border-color:var(--interaction-blue-deep); color:white;
+}
+:root[data-nature-palette] .rail-command[data-command="catalog"][aria-pressed="true"] {
+  background:var(--interaction-blue-deep); border-color:var(--interaction-blue-deep); color:white;
+}
+/* Sea-star warmth is limited to the ordinary price badges and account action. */
+:root[data-nature-palette="sea-star"] .operations-panel .btn[data-action="bill"],
+:root[data-nature-palette="sea-star"] .rail-command[data-command="bill"] {
+  background:#eee8d9; color:#57462d; border-color:#d7ccb3;
+}
+:root[data-nature-palette="sea-star"] .operations-panel .btn[data-action="bill"]:hover:not(:disabled),
+:root[data-nature-palette="sea-star"] .rail-command[data-command="bill"]:hover:not(:disabled) {
+  background:#e9ddc8; color:#57462d; border-color:#d7ccb3;
+}

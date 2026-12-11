@@ -1,0 +1,217 @@
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const { randomUUID } = require('node:crypto');
+const { mkdtemp, readdir, unlink, rmdir } = require('node:fs/promises');
+const http = require('node:http');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
+const { setTimeout: delay } = require('node:timers/promises');
+
+const localKey = randomUUID();
+const cloudKey = randomUUID();
+const products = [
+  { id: randomUUID(), name: 'A', category: 'Yemək', price: 1.10, sendToKitchen: true, active: true },
+  { id: randomUUID(), name: 'B', category: 'Yemək', price: 2.25, sendToKitchen: true, active: true },
+  { id: randomUUID(), name: 'C', category: 'Yemək', price: 3.30, sendToKitchen: true, active: true },
+  { id: randomUUID(), name: 'D', category: 'Yemək', price: 4.45, sendToKitchen: true, active: true }
+];
+
+function listen(server) {
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve(server.address().port));
+  });
+}
+
+function close(server) {
+  return new Promise(resolve => server.close(resolve));
+}
+
+function capturePrinter(receipts) {
+  return net.createServer(socket => {
+    const chunks = [];
+    socket.on('data', chunk => chunks.push(chunk));
+    socket.on('end', () => receipts.push(Buffer.concat(chunks)));
+  });
+}
+
+async function eventually(action, description) {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    try {
+      if (await action()) return;
+    } catch {
+      // The service may still be starting.
+    }
+    await delay(100);
+  }
+  throw new Error(`Timed out: ${description}`);
+}
+
+function finishProcess(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+  return new Promise(resolve => {
+    child.once('exit', resolve);
+    child.kill();
+  });
+}
+
+async function main() {
+  const testDirectory = await mkdtemp(path.join(os.tmpdir(), 'promar-pos-smoke-'));
+  const kitchenReceipts = [];
+  const billReceipts = [];
+  const sales = new Map();
+  let cloudOnline = true;
+  const kitchen = capturePrinter(kitchenReceipts);
+  const bill = capturePrinter(billReceipts);
+  const cloud = http.createServer(async (request, response) => {
+    if (request.headers['x-promar-key'] !== cloudKey) {
+      response.writeHead(401).end();
+      return;
+    }
+    if (!cloudOnline) {
+      response.writeHead(503).end();
+      return;
+    }
+    if (request.method === 'GET' && request.url === '/api/catalog') {
+      response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(products));
+      return;
+    }
+    if (request.method === 'POST' && request.url === '/api/sales') {
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const sale = JSON.parse(Buffer.concat(chunks).toString());
+      sales.set(sale.id, sale);
+      response.writeHead(201).end();
+      return;
+    }
+    response.writeHead(404).end();
+  });
+
+  let processOutput = '';
+  let child;
+  try {
+    const portProbe = net.createServer();
+    const [kitchenPort, billPort, cloudPort, servicePort] = await Promise.all([
+      listen(kitchen), listen(bill), listen(cloud), listen(portProbe)
+    ]);
+    await close(portProbe);
+    const serviceUrl = `http://127.0.0.1:${servicePort}`;
+    const dll = process.argv[3] || path.join(__dirname, 'bin', 'Debug', 'net10.0', 'Promar.Pos.Service.dll');
+    const dotnet = process.argv[2] || 'dotnet';
+
+    async function start() {
+      child = spawn(dotnet, [dll], {
+        cwd: __dirname,
+        windowsHide: true,
+        env: {
+          ...process.env,
+          Pos__Port: String(servicePort),
+          Pos__DatabasePath: path.join(testDirectory, 'pos.sqlite3'),
+          Pos__LocalKey: localKey,
+          Pos__CloudUrl: `http://127.0.0.1:${cloudPort}`,
+          Pos__CloudKey: cloudKey,
+          Pos__SyncEverySeconds: '3600',
+          Pos__KitchenPrinter__IpAddress: '127.0.0.1',
+          Pos__KitchenPrinter__Port: String(kitchenPort),
+          Pos__BillPrinter__IpAddress: '127.0.0.1',
+          Pos__BillPrinter__Port: String(billPort)
+        },
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
+      child.stdout.on('data', data => { processOutput += data.toString(); });
+      child.stderr.on('data', data => { processOutput += data.toString(); });
+      child.on('error', error => { processOutput += error.message; });
+      await eventually(async () => (await fetch(`${serviceUrl}/api/health`)).ok, 'POS health');
+    }
+
+    async function api(url, { method = 'GET', body, code = 200 } = {}) {
+      const response = await fetch(serviceUrl + url, {
+        method,
+        headers: { 'X-Promar-Key': localKey, 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined
+      });
+      const text = await response.text();
+      assert.equal(response.status, code, `${method} ${url} ${text}`);
+      return text ? JSON.parse(text) : undefined;
+    }
+
+    const post = (url, body, code) => api(url, { method: 'POST', body, code });
+    const change = (productId, delta, code) => post('/api/orders/1/items', { productId, delta }, code);
+    await start();
+    assert.equal((await fetch(`${serviceUrl}/api/catalog`)).status, 401);
+    assert.equal((await post('/api/sync')).products, 4);
+    assert.equal((await api('/api/catalog')).length, 4);
+
+    for (const product of products.slice(0, 3)) await change(product.id, 1);
+    const first = await post('/api/orders/1/kitchen');
+    assert.deepEqual(first.items, [{ name: 'A', quantity: 1 }, { name: 'B', quantity: 1 }, { name: 'C', quantity: 1 }]);
+    assert.equal(first.status, 'queued');
+    await change(products[0].id, 1);
+    await change(products[3].id, 1);
+    const simultaneous = await Promise.all([post('/api/orders/1/kitchen'), post('/api/orders/1/kitchen')]);
+    assert.equal(simultaneous.filter(result => result.status === 'noChanges').length, 1);
+    assert.deepEqual(simultaneous.find(result => result.status === 'queued').items, [{ name: 'A', quantity: 1 }, { name: 'D', quantity: 1 }]);
+    const order = await api('/api/orders/1');
+    assert.equal(order.total, 12.20);
+    assert.deepEqual(order.lines.map(line => [line.name, line.quantity, line.sentQuantity]), [['A', 2, 2], ['B', 1, 1], ['C', 1, 1], ['D', 1, 1]]);
+    await change(products[0].id, -1, 409);
+    await post('/api/orders/1/bill');
+    await eventually(() => kitchenReceipts.length === 2 && billReceipts.length === 1, 'both print destinations');
+    for (const receipt of [...kitchenReceipts, ...billReceipts]) {
+      assert.deepEqual([...receipt.subarray(0, 2)], [0x1b, 0x40]);
+      assert.deepEqual([...receipt.subarray(-4)], [0x1d, 0x56, 0x42, 0]);
+    }
+    const additional = kitchenReceipts[1].toString('ascii');
+    assert.match(additional, /A +\+1 eded/);
+    assert.match(additional, /D +1 eded/);
+    assert.doesNotMatch(additional, /[BC] +\+?1 eded/);
+    assert.match(billReceipts[0].toString('ascii'), /12,20 AZN/);
+
+    cloudOnline = false;
+    const payment = { paymentMethod: 'card', operationId: randomUUID() };
+    const closed = await post('/api/orders/1/checkout', payment);
+    assert.deepEqual(await post('/api/orders/1/checkout', payment), closed);
+    assert.equal((await post('/api/sync')).status, 'pending');
+    assert.equal(sales.size, 0);
+    await finishProcess(child);
+
+    // Recreate a durable claim left by a service crash, on this isolated test database only.
+    const database = new DatabaseSync(path.join(testDirectory, 'pos.sqlite3'));
+    try {
+      assert.equal(database.prepare("UPDATE print_jobs SET status = 'printing' WHERE id = ?").run(first.jobId).changes, 1);
+    } finally {
+      database.close();
+    }
+
+    await start();
+    assert.deepEqual(await post('/api/orders/1/checkout', payment), closed);
+    assert.equal((await api('/api/orders/1')).lines.length, 0);
+    assert.equal((await api('/api/catalog')).length, 4);
+    assert.equal((await api('/api/print-jobs')).find(job => job.id === first.jobId).status, 'uncertain');
+    await post(`/api/print-jobs/${first.jobId}/retry`, undefined, 409);
+    cloudOnline = true;
+    await post('/api/sync');
+    assert.deepEqual(sales.get(payment.operationId), closed);
+    assert.equal((await post('/api/sync')).salesForwarded, 0);
+    assert.equal(sales.size, 1);
+    assert.equal(kitchenReceipts.length, 2);
+    console.log('PASS: SQLite restart, offline checkout, idempotent sync, A/B/C → A +1 and D, separate ESC/POS streams, interrupted print remains uncertain.');
+  } catch (error) {
+    console.error(processOutput);
+    throw error;
+  } finally {
+    await finishProcess(child);
+    await Promise.all([close(kitchen), close(bill), close(cloud)]);
+    for (const file of await readdir(testDirectory))
+      await unlink(path.join(testDirectory, file));
+    await rmdir(testDirectory);
+  }
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

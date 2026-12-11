@@ -1,0 +1,12 @@
+.tools/
+.vs/
+bin/
+obj/
+node_modules/
+dist/
+artifacts/
+*.user
+*.sqlite*
+*.db*
+.env*
+appsettings.Local.json

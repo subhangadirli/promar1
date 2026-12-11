@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PROMAR Restoran — proqramçıya texniki təhvil</title>
+  <style>
+    :root{color-scheme:light;--ink:#17283a;--muted:#466078;--blue:#054f96;--line:#d1dce6;--paper:#fff;--wash:#f2f6fa}
+    *{box-sizing:border-box}
+    html{font:15px/1.6 "Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--wash)}
+    body{margin:0}
+    main{max-width:1060px;margin:0 auto;background:var(--paper);padding:clamp(18px,4vw,46px)}
+    header{border-top:5px solid var(--blue);padding:24px 0 16px;border-bottom:1px solid var(--line)}
+    h1,h2,h3{line-height:1.25;letter-spacing:-.02em;margin:.45em 0;color:var(--ink)}
+    h1{font-size:clamp(27px,5vw,40px);color:var(--blue)}
+    h2{font-size:24px;margin-top:1.5em;border-bottom:1px solid var(--line);padding-bottom:.35em}
+    h3{font-size:17px;margin-top:1em}
+    p,ul,ol{margin:.55em 0}
+    li{margin:.25em 0}
+    .sub{font-size:17px;color:var(--muted)}
+    .note{padding:12px 15px;border-left:3px solid var(--blue);background:var(--wash);margin:12px 0}
+    a{color:var(--blue);text-underline-offset:3px}
+    .layout{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+    .panel{border:1px solid var(--line);padding:11px 15px}
+    .panel h3{margin:0 0 6px}
+    .flow{white-space:normal;padding:9px 12px;background:var(--wash);border:1px solid var(--line)}
+    .table-wrap{overflow-x:auto}
+    table{border-collapse:collapse;width:100%;margin:.65em 0 1em}
+    th,td{padding:7px 10px;text-align:left;vertical-align:top;border:1px solid var(--line)}
+    th{background:var(--wash);font-weight:650}
+    code{font:0.94em/1.5 Consolas,"Courier New",monospace;overflow-wrap:anywhere}
+    pre{background:var(--wash);border:1px solid var(--line);padding:10px 12px;overflow-x:auto;white-space:pre-wrap;margin:.75em 0}
+    footer{border-top:1px solid var(--line);padding-top:14px;margin-top:32px;color:var(--muted);font-size:13px}
+    @media(max-width:640px){.layout{grid-template-columns:1fr}th,td{padding:6px 8px}}
+    @media print{html,main{background:white}main{padding:0}h2,h3{break-after:avoid}tr,.panel,pre{break-inside:avoid}thead{display:table-header-group}a{text-decoration:underline}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>PROMAR Restoran</h1>
+    <p class="sub">Proqramçıya texniki təhvil · 11 dekabr 2026 · ilkin satış mərhələsi</p>
+    <p>Bu sənəd tətbiqin hazır vəziyyətini, ilk restoran sınağının tələblərini, işə salma qaydasını, API müqaviləsini və sinxronizasiya axınını təsvir edir.</p>
+  </header>
+
+  <section>
+    <h2>Paketin tərkibi</h2>
+    <ul>
+      <li><a href="01-PROMAR-Layihe.zip">01-PROMAR-Layihe.zip</a> — .NET mənbə kodu, React, SQL sxemini yaradan kod, iki Visual Studio həlli, VS2017 yığım körpüsü və lokal servis sınağı.</li>
+      <li><a href="02-PROMAR-Dizayn.zip">02-PROMAR-Dizayn.zip</a> — açılan POS və Back-office veb maketləri, onların mənbə faylları, loqo və Inter şrifti, UX standartı, dondurulmuş etalonlar və VS2017 müqayisəsi.</li>
+    </ul>
+    <p>Hər iki arxivi bu hesabatla eyni qovluğa çıxar. Layihənin <a href="01-PROMAR-Layihe/README.md">README</a> və dizaynın <a href="02-PROMAR-Dizayn/START.md">START</a> faylında qısa işə salma təlimatı var.</p>
+  </section>
+
+  <section>
+    <h2>Proqram necə işləyəcək</h2>
+    <div class="layout">
+      <div class="panel">
+        <h3>Restoranda · Windows</h3>
+        <p><strong>WPF POS</strong> ofisiantın toxunma ekranıdır. POS <strong>ASP.NET Core lokal servisinə</strong> müraciət edir. Servis SQLite-da kataloqu, açıq sifarişləri, satışları və çap növbəsini saxlayır.</p>
+      </div>
+      <div class="panel">
+        <h3>Veb serverdə · Linux</h3>
+        <p><strong>React Back-office</strong> brauzer və Windows <strong>WebView2</strong> üçün eyni interfeysdir. <strong>ASP.NET Core API</strong> kataloqu və ötürülmüş satışları PostgreSQL-də saxlayır.</p>
+      </div>
+    </div>
+    <p class="flow"><strong>Kataloq</strong> · Back-office → Server API və PostgreSQL → Lokal servis və SQLite → WPF POS</p>
+    <p class="flow"><strong>Satış</strong> · WPF POS → Lokal servis və SQLite → Server API və PostgreSQL → Back-office</p>
+    <p class="flow"><strong>Çap</strong> · WPF POS → Lokal çap növbəsi → Mətbəx printeri və ya hesab printeri</p>
+    <p>Pilot bir restoranda <strong>bir POS</strong> ilə işləyəcək. Məhsul və qiymətlər Back-office-də əl ilə daxil edilir. Nağd və kart ödəniş növü POS-da qeyd olunur. Alış, istehsal, anbar qalığı, e-kassa və bank terminalı inteqrasiyası sonrakı mərhələnin işidir.</p>
+    <p class="note">İnternet kəsildikdə POS son yüklənmiş kataloqla sifariş və satışları lokalda saxlayır. Yerli şəbəkə əlçatan olduqda çap restoranda davam edir. Serverə çatmamış satışlar Back-office-də növbəti uğurlu ötürmədən sonra görünür.</p>
+  </section>
+
+  <section>
+    <h2>Layihəni açmaq və lokal sınaq</h2>
+    <p>.NET 10 SDK, Node.js 24 və npm, boş PostgreSQL sınaq bazası və Windows desktop üçün WebView2 Runtime hazır olmalıdır. VS2017 ilə yığım üçün .NET Framework 4.6.2 targeting pack tələb olunur.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Hissə</th><th>Mənbə və ünvan</th></tr></thead>
+      <tbody>
+        <tr><td>Visual Studio 2017</td><td><code>Promar.Resto.VS2017.sln</code>. Build Solution əmri portativ və ya PATH-dəki .NET SDK ilə əsas həlli, npm ilə React-i yığır. <code>Ctrl+F5</code> POS-u açır. Lokal servis əvvəlcədən işləməlidir.</td></tr>
+        <tr><td>Müasir Visual Studio və CLI</td><td><code>Promar.Resto.slnx</code> · <code>dotnet build .\Promar.Resto.slnx</code></td></tr>
+        <tr><td>Server API</td><td><code>src/Promar.Cloud.Api</code> · sınaqda <code>http://127.0.0.1:5081</code></td></tr>
+        <tr><td>React Back-office</td><td><code>src/Promar.BackOffice</code> · <code>npm ci</code>, sonra <code>npm run dev</code> · <code>http://127.0.0.1:5173/</code>. Vite <code>/api</code> sorğularını 5081-ə ötürür.</td></tr>
+        <tr><td>Lokal POS servisi</td><td><code>src/Promar.Pos.Service</code> · <code>http://127.0.0.1:5179</code></td></tr>
+        <tr><td>Windows pəncərələri</td><td><code>src/Promar.Pos.Wpf</code> və <code>src/Promar.BackOffice.Desktop</code>. WPF-də <code>PROMAR_POS_URL</code>, WebView2-də <code>PROMAR_BACKOFFICE_URL</code> istifadə olunur.</td></tr>
+        <tr><td>Dizayn maketləri</td><td>Dizayn arxivinin kökündən <code>node work/waiter-video-design/serve-local-pos.cjs 8085</code> və <code>node work/backoffice-design/serve-local-backoffice.cjs 8086</code>. Brauzerdə <code>http://localhost:8085/pos</code> və <code>http://localhost:8086/</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <p>VS2017-də mənbələr bağlı fayl kimi açılır və yığım xarici .NET 10 SDK ilə gedir. .NET 10 debugger-i və native WPF XAML Designer üçün müasir Visual Studio istifadə olunur.</p>
+
+    <h3>Sınaq üçün işə salma ardıcıllığı</h3>
+    <ol>
+      <li>PostgreSQL sınaq bazasını yarat, <code>ConnectionStrings__Promar</code> dəyişənini təyin et. Terminalda <code>ASPNETCORE_ENVIRONMENT=Development</code> ilə API-ni loopback ünvanında başlat. API cədvəlləri ilk açılışda yaradır.</li>
+      <li>React-i aç, bir test məhsulu yarat. POS servisi üçün <code>Pos__CloudUrl</code> dəyişənini sınaq API-sinə, <code>Pos__DatabasePath</code> dəyişənini ayrıca sınaq SQLite faylına yönəlt.</li>
+      <li>POS-u aç, masa seç, məhsul əlavə et və test satışını bağla. Back-office satış siyahısında ötürülmüş çeki yoxla.</li>
+    </ol>
+    <pre><code># Layihənin kökündə, ayrı PowerShell terminallarında
+dotnet run --project .\src\Promar.Cloud.Api --urls http://127.0.0.1:5081
+dotnet run --project .\src\Promar.Pos.Service
+dotnet run --project .\src\Promar.Pos.Wpf
+
+# src/Promar.BackOffice qovluğunda
+npm ci
+npm run dev</code></pre>
+    <p>Linux yerləşdirməsində <code>npm run build</code> ilə yaranan <code>dist</code> məzmununu API çıxışının <code>wwwroot/</code> qovluğunda və ya eyni HTTPS origin-də təqdim et. Cari layihədə statik çıxışın serverə köçürülməsi və servis quraşdırıcısı ayrıca hazırlanacaq.</p>
+  </section>
+
+  <section>
+    <h2>Server API</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Metod və yol</th><th>Kim istifadə edir</th><th>Nəticə</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /api/health</code></td><td>Servis yoxlaması</td><td>API prosesinin canlı olduğunu bildirir.</td></tr>
+        <tr><td><code>GET /api/catalog</code></td><td>Admin və POS</td><td>Məhsul kataloqu. <code>id, name, category, price, sendToKitchen, active</code>.</td></tr>
+        <tr><td><code>POST /api/products</code></td><td>Admin</td><td>Məhsul yaradır. ID-ni server verir. Uğurlu nəticə <code>201</code>.</td></tr>
+        <tr><td><code>PUT /api/products/{id}</code></td><td>Admin</td><td>Məhsul məlumatını yeniləyir. Aktivlik sahəsi məhsulu istifadədən çıxarmağa imkan verir.</td></tr>
+        <tr><td><code>GET /api/sales</code></td><td>Admin</td><td>Son 500 satış və onların sətirləri.</td></tr>
+        <tr><td><code>POST /api/sales</code></td><td>POS</td><td>Satışı əməliyyat ID-si ilə qəbul edir. Yeni satış <code>201</code>, eyni ID və eyni məzmun <code>200</code>, eyni ID ilə fərqli məzmun <code>409</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Mənbə <code>Promar.Cloud.Api/Program.cs</code>, <code>PostgresStore.cs</code> və <code>Promar.Contracts/SalesContracts.cs</code>. PostgreSQL məhsulları <code>promar_products</code> cədvəlində UUID və <code>numeric(12,2)</code> qiymətlə, satışları <code>promar_sales</code> cədvəlində UUID, bağlanma vaxtı və JSONB ilə saxlayır. Məbləğ sətirlərin miqdarı × vahid qiyməti cəmi ilə yoxlanılır.</p>
+    <p><code>X-Promar-Key</code> başlığı üçün <code>Cloud__AdminKey</code> və <code>Cloud__PosKey</code> ayrı təyin edilir. Production mühitində fərqli və ən azı 32 simvolluq açarlar tələb olunur. Development-də açarsız giriş loopback sorğuları ilə məhdudlaşır. Restoran işçisi hesabları və rol hüquqları ayrıca tamamlanmalıdır.</p>
+  </section>
+
+  <section>
+    <h2>Lokal POS API</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Metod və yol</th><th>Nə edir</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /api/health</code></td><td>Lokal servisin hazır olmasını bildirir.</td></tr>
+        <tr><td><code>GET /api/catalog</code> · <code>GET /api/tables</code></td><td>SQLite-dakı kataloqu və masaların açıq məbləğini oxuyur.</td></tr>
+        <tr><td><code>GET /api/orders/{tableId}</code></td><td>Açıq sifarişi, sətrləri, göndərilmiş miqdarı və yekunu qaytarır.</td></tr>
+        <tr><td><code>POST /api/orders/{tableId}/items</code></td><td><code>{productId, delta}</code> ilə məhsul sayını artırır və ya azaldır. Artıq mətbəx növbəsinə salınmış miqdarı adi azaltma ilə silmək bloklanır.</td></tr>
+        <tr><td><code>POST /api/orders/{tableId}/kitchen</code></td><td>Yalnız yeni və əlavə miqdarı mətbəx çapına yazır.</td></tr>
+        <tr><td><code>POST /api/orders/{tableId}/bill</code></td><td>Sifarişin cari yekunu ilə ayrıca hesab çapı yaradır.</td></tr>
+        <tr><td><code>POST /api/orders/{tableId}/checkout</code></td><td><code>{paymentMethod, operationId}</code> qəbul edir. <code>cash</code> və ya <code>card</code> qeyd olunur. Satış lokal saxlanır və masa boşalır.</td></tr>
+        <tr><td><code>GET /api/print-jobs</code> · <code>POST /api/print-jobs/{id}/retry</code></td><td>Növbə statusunu oxuyur. Təsdiqlənmiş <code>failed</code> işi yenidən növbəyə almağa imkan verir.</td></tr>
+        <tr><td><code>POST /api/sync</code></td><td>Kataloqu yeniləyib gözləyən satışları göndərməyə çalışır. Status, məhsul sayı və ötürülmüş satış sayı qaytarır.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Servis 127.0.0.1-də dinləyir və native POS sorğularını qəbul edir. <code>Pos__LocalKey</code> təyin edilərsə, WPF həmin dəyəri <code>PROMAR_POS_KEY</code> vasitəsilə alır və sorğuda göndərir. SQLite standartda <code>%LOCALAPPDATA%\PROMAR\POS\pos.sqlite3</code> faylındadır. <code>Pos__DatabasePath</code> dəyişəni sınaq üçün ayrıca fayl seçir.</p>
+  </section>
+
+  <section>
+    <h2>Sinxronizasiya və oflayn satış</h2>
+    <ol>
+      <li><strong>Kataloq serverdən aşağı gəlir.</strong> Lokal servis işə düşəndə və sonra standart olaraq hər 30 saniyədən bir kataloqu çəkir. <code>Pos__SyncEverySeconds</code> aralığı 5–3600 saniyədir. Cari versiya tam snapshot-u SQLite-a bir tranzaksiya ilə yazır. Sorğu və ya yazma alınmasa, əvvəlki kataloq qalır.</li>
+      <li><strong>Açıq sifariş lokal işləyir.</strong> Məhsul sətri seçildiyi vaxt adını və vahid qiymətini saxlayır. POS miqdarları və qəpiklə məbləğləri SQLite-da idarə edir.</li>
+      <li><strong>Bağlanan satış növbədə qalır.</strong> Satışın sabit UUID-si WPF-də yaradılır və qeyri-müəyyən cavabdan sonra eyni əməliyyat üçün saxlanır. Servis bir SQLite tranzaksiyasında satışı yazır və açıq sifarişi bağlayır. Ötürülməmiş satışda <code>cloud_sent_at</code> boş qalır.</li>
+      <li><strong>Sorğu uğurlu olduqda satış işarələnir.</strong> Servis ən köhnə gözləyən satışlardan bir dövrdə 100-ə qədərini göndərir. Uğurlu server cavabından sonra <code>cloud_sent_at</code> yazılır. Bağlantı kəsilsə, növbəti dövrdə həmin satış eyni UUID ilə təkrar göndərilir.</li>
+      <li><strong>Təkrar satış yaranmır.</strong> PostgreSQL satış ID-sini unikal saxlayır. Eyni məlumat təkrar gələndə mövcud satış qəbul edilir. Eyni ID ilə dəyişmiş məlumat gələndə <code>409</code> qaytarılır və həmin dövrdə satış növbəsinin ötürülməsi dayanır.</li>
+    </ol>
+    <p><code>Sync.cs</code> planlı və əl ilə sinxronizasiyanı eyni kilidlə ardıcıl icra edir. <code>Pos__CloudUrl</code> server ünvanıdır, <code>Pos__CloudKey</code> POS giriş açarıdır. Remote URL üçün HTTPS, lokal development üçün loopback HTTP istifadə olunur. HTTP cavab gözləmə həddi 12 saniyədir. <code>synced</code> cari dövrün xətasız olduğunu bildirir. Böyük növbə bir neçə dövrə yayıla bilər.</p>
+    <h3>Serverə ötürülən satışın JSON nümunəsi</h3>
+    <p>POS servisi satış bağlananda yaranmış eyni <code>id</code> ilə bu məzmunu <code>POST /api/sales</code> yoluna göndərir.</p>
+    <pre><code>{
+  "id": "6e3c575f-37fb-4406-84d7-1205d6b55cd1",
+  "tableId": 5,
+  "closedAt": "2026-12-11T13:00:00Z",
+  "total": 17.50,
+  "paymentMethod": "cash",
+  "lines": [
+    {
+      "productId": "22afd1da-157d-41a6-8d67-ba7be63e0b53",
+      "name": "Sınaq məhsulu",
+      "quantity": 2,
+      "unitPrice": 8.75
+    }
+  ]
+}</code></pre>
+    <p class="note">Cari tətbiqdə qiymət üçün ayrıca kataloq versiyası və ya dəyişiklik jurnalı qurulmayıb. Kataloqun əsas mənbəyi serverdir. <code>409</code> və digər daimi satış xətalarının ayrıca operator növbəsi və həlli proqramçı üçün açıq işdir.</p>
+  </section>
+
+  <section>
+    <h2>Mətbəx və hesab çapı</h2>
+    <p>Hədəf ayrı iki 80 mm LAN ESC/POS printeridir. <code>Pos__KitchenPrinter__IpAddress</code> və <code>Pos__KitchenPrinter__Port</code> mətbəx üçün, <code>Pos__BillPrinter__IpAddress</code> və <code>Pos__BillPrinter__Port</code> hesab üçün istifadə olunur. Standart port 9100-dür.</p>
+    <p>Birinci göndərişdə A, B və C çap növbəsinə daxil olur. Sonra ofisiant A-dan bir ədəd artırıb D əlavə etdikdə ikinci göndərişdə <strong>A +1 və D 1</strong> növbəyə yazılır. Göndərilən miqdar və çap işi eyni SQLite tranzaksiyasında yazılır. Bu say fiziki kağızın çıxması barədə təsdiq deyil.</p>
+    <p><code>Printer.cs</code> və <code>PosStore.cs</code> çap cəhdlərini saxlayır. Qoşulmadan əvvəlki xətada avtomatik cəhd sayı məhduddur. Baytların qismən gedib-getmədiyi bilinmirsə, iş <code>uncertain</code> qalır və avtomatik təkrar çap edilmir. <code>sent</code> şəbəkə ötürülməsinin bitdiyini bildirir. 80 mm çıxış, kəsici və Azərbaycan hərfləri üçün fiziki printer sınağı tələb olunur. Pilot çapı ASCII transliterasiyadan istifadə edir.</p>
+  </section>
+
+  <section>
+    <h2>Qəbul vəziyyəti və növbəti iş</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Mövzu</th><th>11.12.2026 tarixli təhvil vəziyyəti</th></tr></thead>
+      <tbody>
+        <tr><td>Yığım və satış axını</td><td>.NET və React yığımları, VS2017 Build Solution və izolyasiya olunmuş SQLite → PostgreSQL satış ötürülməsi sınaqdan keçib. Eyni ID ilə təkrar satış bir qeyd olaraq qalıb.</td></tr>
+        <tr><td>Çap</td><td>A +1 və D 1 qaydası ayrı TCP test qəbuledicilərində yoxlanıb. Real 80 mm printerlə qəbul açıqdır.</td></tr>
+        <tr><td>Giriş və ləğv</td><td>Pilotda real işçi/PIN səlahiyyəti tamamlanmayıb. Qayda belədir. Ləğv hüququ olan ofisiant göndərilmiş məhsulu ləğv edir. Hüquq olmadıqda menecer PIN-i təsdiqi servis qatında yoxlanmalıdır.</td></tr>
+        <tr><td>Dizayn</td><td>8085 və 8086 maketləri istinaddır. Cari WPF və React tətbiqləri işlək ilkin ekranlardır. Eyni ölçüdə veb məhsul kartı 816×392 px, pilot kartı 530×282 px ölçülüb. Tam port üçün təsdiqlənmiş ekranlar, sahələr, toxunma vəziyyətləri və dialoqlar tamamlanmalıdır.</td></tr>
+        <tr><td>İstehsalat mühiti</td><td>Linux server yerləşdirməsi, mağaza açarlarının idarə edilməsi, istifadəçi və rol təhlükəsizliyi, avtomatik ehtiyat nüsxəsi və POS quraşdırıcısı layihə işidir.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Proqramçı dəyişiklikləri izolyasiyalı məlumatla sınaqdan keçirməli, sonra WPF və React hədəflərini eyni ölçü və eyni sınaq məlumatı ilə veb istinadına qarşı yoxlamalıdır. Etalonlar dizayn arxivindədir. Layihədəki <code>promar_design_guard</code> agenti piksel, ölçü və davranış fərqlərini müstəqil qeyd edir.</p>
+    <p>Servisin izolyasiya testini quraşdırılmış Node və yığılmış .NET layihəsi ilə işlətmək olar. Test müvəqqəti SQLite, sınaq API-si və loopback çap qəbuledicilərindən istifadə edir.</p>
+    <pre><code>dotnet build .\src\Promar.Pos.Service
+node .\src\Promar.Pos.Service\verify-local-service.cjs</code></pre>
+    <p>VS2017-in yığdığı servis faylını yoxlamaq üçün onun tam yolunu skriptə ötür.</p>
+    <pre><code>$posDll = (Resolve-Path .\artifacts\vs2017\bin\Promar.Pos.Service\debug\Promar.Pos.Service.dll).Path
+node .\src\Promar.Pos.Service\verify-local-service.cjs dotnet $posDll</code></pre>
+    <p><a href="02-PROMAR-Dizayn/work/waiter-video-design/PROMAR-POS-UX-STANDARD.md">UX standartı</a> · <a href="02-PROMAR-Dizayn/docs/ui/reviews/2026-12-09-vs2017-parity/REVIEW.md">Dizayn müqayisəsi və şəkillər</a></p>
+  </section>
+  <footer>PROMAR Restoran · Satış pilotunun mənbə və dizayn təhvili</footer>
+</main>
+</body>
+</html>

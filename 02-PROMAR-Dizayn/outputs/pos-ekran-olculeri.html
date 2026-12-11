@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PROMAR · Ekran ölçüsü simulyatoru</title>
+  <style>
+    @font-face { font-family: Inter; src: url('../work/promar-brand/Inter-VariableFont_opsz,wght.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
+    :root {
+      color-scheme: light;
+      --blue: #054f96; --blue-soft: #dcecfb; --ink: #172b40; --muted: #456179;
+      --surface: #f6f9fc; --line: #bdcfdf; --stage: #d5e1ec; --negative: #ad3838;
+      font-family: Inter, 'Segoe UI', Roboto, system-ui, sans-serif;
+      font-variant-numeric: lining-nums tabular-nums;
+      font-size: 14px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-width: 0; height: 100%; }
+    body { display: grid; grid-template-rows: auto minmax(0,1fr); height: 100dvh; overflow: hidden; background: var(--stage); color: var(--ink); }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; touch-action: manipulation; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+    .toolbar { background: var(--surface); border-bottom: 1px solid var(--line); }
+    .toolbar-main { display: flex; align-items: center; gap: 14px 20px; flex-wrap: wrap; padding: 12px 16px; }
+    .brand { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
+    .brand-logo { width: 112px; height: auto; display: block; }
+    .brand-title { border-left: 1px solid var(--line); padding-left: 12px; font-size: 13px; line-height: 1.35; font-weight: 650; }
+    .brand-title small { display: block; color: var(--muted); font-size: 11px; font-weight: 450; }
+    .size-form { display: flex; align-items: flex-end; gap: 6px; flex-wrap: wrap; }
+    .field { display: grid; gap: 4px; }
+    .field > span { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .field input { width: 86px; }
+    input, select {
+      height: 42px; min-height: 42px; border: 1px solid var(--line); border-radius: 4px;
+      padding: 8px 10px; background: #fff; color: var(--ink); font-weight: 550;
+    }
+    input[aria-invalid="true"] { border-color: var(--negative); }
+    .times { align-self: flex-end; height: 42px; display: grid; place-items: center; color: var(--muted); font-size: 17px; }
+    .control { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; background: #fff; font-weight: 550; white-space: nowrap; }
+    .control:hover { background: var(--blue-soft); border-color: #91b4d2; }
+    .control.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .control.primary:hover { background: #0867bd; }
+    .icon-control { width: 42px; padding: 0; }
+    .control svg { width: 19px; height: 19px; flex: 0 0 auto; }
+    .view-controls { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+    .view-field select { max-width: 210px; width: 100%; }
+    .scale-controls { display: inline-flex; align-items: stretch; gap: 0; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; height: 42px; background: #fff; }
+    .scale-controls button { border: 0; border-radius: 0; background: transparent; padding: 0 12px; font-weight: 550; min-height: 40px; white-space: nowrap; }
+    .scale-controls button + button { border-left: 1px solid var(--line); }
+    .scale-controls button[aria-pressed="true"] { background: var(--blue-soft); color: var(--blue); font-weight: 700; }
+    .scale-controls button:focus-visible { outline-offset: -3px; }
+    .presets-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 20px; border-top: 1px solid #e0e8ef; padding: 8px 16px; background: #edf4fa; }
+    .presets { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+    .presets-label { color: var(--muted); font-size: 12px; font-weight: 600; margin-right: 5px; }
+    .preset { min-height: 34px; border: 1px solid transparent; border-radius: 4px; background: transparent; padding: 6px 9px; font-size: 12px; font-weight: 550; white-space: nowrap; }
+    .preset:hover { background: #e1ecf7; }
+    .preset[aria-pressed="true"] { background: var(--blue-soft); border-color: #9dc2e7; color: var(--blue); font-weight: 700; }
+    .status { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+    .status strong { color: var(--blue); font-size: 13px; font-weight: 700; white-space: nowrap; }
+    .status-divider { width: 1px; height: 14px; background: var(--line); }
+    .error { margin: 0; padding: 8px 16px; border-top: 1px solid #f1ceca; background: #fff1ef; color: var(--negative); font-size: 13px; }
+    .error[hidden] { display: none; }
+    #stage { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--stage); }
+    #preview-canvas { display: grid; place-items: center; position: relative; padding: 16px; }
+    #frame-shell { position: relative; background: #fff; outline: 1px solid #91aabd; box-shadow: 0 4px 18px #27476020; overflow: hidden; }
+    #pos-preview { position: absolute; top: 0; left: 0; display: block; border: 0; transform-origin: 0 0; background: #f6f9fc; }
+    @media (max-width: 1080px) {
+      .toolbar-main { gap: 8px 12px; padding: 8px 12px; }
+      .brand-logo { width: 96px; }
+      .brand-title { font-size: 12px; }
+      .view-controls { margin-left: 0; }
+      .presets-row { padding: 6px 12px; }
+    }
+    @media (max-width: 600px) {
+      .brand { flex: 1 0 100%; }
+      .toolbar-main { gap: 10px; }
+      .size-form { gap: 5px; }
+      .field input { width: 72px; }
+      .control { padding-inline: 10px; }
+      .icon-control { padding-inline: 0; }
+      .view-controls { gap: 6px; }
+      .presets-label { flex-basis: 100%; }
+      .status { justify-content: flex-start; }
+      #preview-canvas { padding: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <div class="toolbar-main">
+      <div class="brand">
+        <img class="brand-logo" src="../work/waiter-video-design/promar-logo.svg" alt="PROMAR">
+        <div class="brand-title">Ekran simulyatoru<small id="preview-description">Restoran POS · canlı maket</small></div>
+      </div>
+      <form class="size-form" id="size-form" novalidate>
+        <label class="field"><span>En (px)</span><input id="screen-width" type="number" inputmode="numeric" min="240" max="7680" step="1" value="1366" required></label>
+        <span class="times" aria-hidden="true">×</span>
+        <label class="field"><span>Hündürlük (px)</span><input id="screen-height" type="number" inputmode="numeric" min="240" max="7680" step="1" value="768" required></label>
+        <button type="button" id="swap-size" class="control icon-control" aria-label="En və hündürlüyün yerini dəyiş" title="Ekranı çevir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4"/></svg></button>
+        <button type="submit" id="apply-size" class="control primary">Tətbiq et</button>
+      </form>
+      <div class="view-controls">
+        <label class="field view-field"><span>Ekran nümunəsi</span><select id="view-select">
+          <option value="order-open">Sifariş · panel açıq</option>
+          <option value="order">Sifariş · panel bağlı</option>
+          <option value="categories">Kateqoriyalar</option>
+          <option value="catalog">Bütün məhsullar</option>
+          <option value="hall">Zal və masalar</option>
+          <option value="hall-editor">Masa redaktəsi</option>
+          <option value="menu">Əsas menyu</option>
+          <option value="cancel-history">Ləğv tarixçəsi</option>
+          <option value="monthly-sales">Aylıq satışlar</option>
+          <option value="pin" selected>Giriş</option>
+          <option value="quantity">Miqdar</option>
+          <option value="guests">Qonaq sayı</option>
+          <option value="payment">Ödəniş</option>
+          <option value="split">Hesabı böl</option>
+          <option value="merge">Masa birləşdir</option>
+          <option value="cancel">Sətri ləğv et</option>
+        </select></label>
+        <div class="scale-controls" aria-label="Görünüş miqyası">
+          <button id="fit-view" type="button" aria-pressed="true">Sığdır</button>
+          <button id="actual-view" type="button" aria-pressed="false">100%</button>
+        </div>
+        <button id="reload-preview" type="button" class="control" title="Maketin son versiyasını yenidən yüklə"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6m2-6V4m0 7h-7"/></svg>Yenilə</button>
+      </div>
+    </div>
+    <div class="presets-row">
+      <div class="presets" aria-label="Hazır ekran ölçüləri">
+        <span class="presets-label">Hazır ölçülər</span>
+        <button class="preset" type="button" data-width="800" data-height="600">800×600</button>
+        <button class="preset" type="button" data-width="1024" data-height="768">1024×768</button>
+        <button class="preset" type="button" data-width="1280" data-height="800">1280×800</button>
+        <button class="preset" type="button" data-width="1366" data-height="768">1366×768</button>
+        <button class="preset" type="button" data-width="1280" data-height="1024">1280×1024</button>
+        <button class="preset" type="button" data-width="1920" data-height="1080">1920×1080</button>
+        <button class="preset" type="button" data-width="1920" data-height="1200">1920×1200</button>
+        <button class="preset" type="button" data-width="2560" data-height="1440">2560×1440</button>
+      </div>
+      <div class="status" aria-live="polite">
+        <strong id="dimensions-output">1366 × 768 px</strong><span class="status-divider" aria-hidden="true"></span>
+        <span id="orientation-output">Üfüqi</span><span class="status-divider" aria-hidden="true"></span>
+        <span id="scale-output">Görünüş: 100%</span>
+      </div>
+    </div>
+    <p id="size-error" class="error" role="alert" hidden>En və hündürlük 240–7680 aralığında tam ədəd olmalıdır.</p>
+  </header>
+  <main id="stage" aria-label="İşlək POS ön baxışı">
+    <div id="preview-canvas">
+      <div id="frame-shell">
+        <iframe id="pos-preview" title="PROMAR Restoran POS · işlək maket" src="ofisiant-video-maket.html#pin" width="1366" height="768"></iframe>
+      </div>
+    </div>
+  </main>
+  <script>
+    (() => {
+      'use strict';
+      const byId = id => document.getElementById(id);
+      const widthInput = byId('screen-width'), heightInput = byId('screen-height');
+      const stage = byId('stage'), canvas = byId('preview-canvas'), shell = byId('frame-shell'), frame = byId('pos-preview');
+      const modeSelect = byId('view-select'), error = byId('size-error');
+      const presets = [...document.querySelectorAll('.preset')];
+      let width = 1366, height = 768, scaleMode = 'fit', renderTimer;
+      const valid = n => Number.isInteger(n) && n >= 240 && n <= 7680;
+      function clearError() {
+        error.hidden = true;
+        widthInput.removeAttribute('aria-invalid'); heightInput.removeAttribute('aria-invalid');
+      }
+      function readSize() {
+        const w = widthInput.valueAsNumber, h = heightInput.valueAsNumber;
+        if (!valid(w) || !valid(h)) {
+          error.hidden = false;
+          widthInput.setAttribute('aria-invalid', String(!valid(w))); heightInput.setAttribute('aria-invalid', String(!valid(h)));
+          (!valid(w) ? widthInput : heightInput).focus();
+          return null;
+        }
+        clearError();
+        return [w, h];
+      }
+      function layout() {
+        const padding = parseFloat(getComputedStyle(canvas).paddingLeft) || 0;
+        const roomW = Math.max(1, stage.clientWidth - padding * 2);
+        const roomH = Math.max(1, stage.clientHeight - padding * 2);
+        const scale = scaleMode === 'fit' ? Math.min(1, roomW / width, roomH / height) : 1;
+        const displayWidth = width * scale, displayHeight = height * scale;
+        // The iframe always keeps its exact logical viewport dimensions. Only
+        // its rendered surface is scaled so it fits on the current monitor.
+        frame.style.width = `${width}px`; frame.style.height = `${height}px`;
+        frame.style.transform = `scale(${scale})`;
+        shell.style.width = `${displayWidth}px`; shell.style.height = `${displayHeight}px`;
+        canvas.style.width = `${Math.max(stage.clientWidth, Math.ceil(displayWidth + padding * 2))}px`;
+        canvas.style.height = `${Math.max(stage.clientHeight, Math.ceil(displayHeight + padding * 2))}px`;
+        canvas.dataset.scale = String(scale);
+        byId('dimensions-output').textContent = `${width} × ${height} px`;
+        byId('orientation-output').textContent = width >= height ? 'Üfüqi' : 'Şaquli';
+        byId('scale-output').textContent = `Görünüş: ${Math.round(scale * 100)}%`;
+        presets.forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.width) === width && Number(button.dataset.height) === height)));
+        byId('fit-view').setAttribute('aria-pressed', String(scaleMode === 'fit'));
+        byId('actual-view').setAttribute('aria-pressed', String(scaleMode === 'actual'));
+      }
+      function applySize(w, h) {
+        width = w; height = h;
+        widthInput.value = String(w); heightInput.value = String(h);
+        clearError();
+        layout();
+      }
+      function setScale(mode) {
+        scaleMode = mode; layout();
+        if (mode === 'fit') { stage.scrollTop = 0; stage.scrollLeft = 0; }
+      }
+      function loadView(reload = false) {
+        byId('preview-description').textContent = modeSelect.value === 'pin'
+          ? 'Giriş sınağı · 4+ rəqəm, real PIN yoxlanmır'
+          : modeSelect.value === 'cancel'
+            ? 'Ləğv sınağı · rəqəmli demo kod, real PIN yoxlanmır'
+            : modeSelect.value === 'hall'
+              ? 'Zal sınağı · nümunə masa və sifarişlər'
+              : modeSelect.value === 'hall-editor'
+                ? 'Masa planı · dəyişikliklər bu brauzerdə saxlanır'
+                : modeSelect.value === 'payment'
+                  ? 'Ödəniş sınağı · real ödəniş aparılmır'
+                  : modeSelect.value === 'cancel-history'
+                    ? 'Ləğv tarixçəsi · nümunə məlumat, real audit deyil'
+                    : modeSelect.value === 'monthly-sales'
+                      ? 'Aylıq çeklər · demo tarixlər və cari çeklər, ödənilmiş arxiv yoxdur'
+                      : 'Restoran POS · canlı maket';
+        const url = new URL('ofisiant-video-maket.html', location.href);
+        if (reload) url.searchParams.set('refresh', Date.now().toString());
+        url.hash = modeSelect.value;
+        frame.src = url.href;
+      }
+      byId('size-form').addEventListener('submit', event => { event.preventDefault(); const size = readSize(); if (size) applySize(...size); });
+      byId('swap-size').addEventListener('click', () => { const size = readSize(); if (size) applySize(size[1], size[0]); });
+      presets.forEach(button => button.addEventListener('click', () => applySize(Number(button.dataset.width), Number(button.dataset.height))));
+      byId('fit-view').addEventListener('click', () => setScale('fit'));
+      byId('actual-view').addEventListener('click', () => setScale('actual'));
+      modeSelect.addEventListener('change', () => loadView(false));
+      byId('reload-preview').addEventListener('click', () => loadView(true));
+      function scheduleLayout() { cancelAnimationFrame(renderTimer); renderTimer = requestAnimationFrame(layout); }
+      new ResizeObserver(scheduleLayout).observe(stage);
+      window.addEventListener('resize', scheduleLayout);
+      layout();
+    })();
+  </script>
+</body>
+</html>

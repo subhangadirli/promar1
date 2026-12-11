@@ -1,0 +1,1945 @@
+{
+  "schemaVersion": 1,
+  "id": "1366x768/standard",
+  "state": "standard",
+  "viewport": {
+    "width": 1366,
+    "height": 768,
+    "deviceScaleFactor": 1
+  },
+  "fixture": "seed 21 groups/138 products; Meyvələr open, Portağal 000064 3,50 selected; product card standard or draft İstehsal, no persisted writes. verify-compact-product-live.cjs",
+  "elements": [
+    {
+      "id": "HEADER:topbar:0:0",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 1366,
+        "height": 52
+      },
+      "text": "İdarəetmə /Menyu və məhsullar",
+      "style": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "8px 12px",
+        "gap": "12px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "sidebar-toggle:1",
+      "rect": {
+        "x": 12,
+        "y": 9.5,
+        "width": 32,
+        "height": 32
+      },
+      "text": null,
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "1px solid rgba(0, 0, 0, 0)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "center"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": "true"
+      }
+    },
+    {
+      "id": "sidebar:2",
+      "rect": {
+        "x": 0,
+        "y": 52,
+        "width": 224,
+        "height": 716
+      },
+      "text": "Menyu və məhsullar",
+      "style": {
+        "backgroundColor": "rgb(245, 247, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "A:nav-item:3:3",
+      "rect": {
+        "x": 8,
+        "y": 64,
+        "width": 207,
+        "height": 36
+      },
+      "text": "Menyu və məhsullar",
+      "style": {
+        "backgroundColor": "rgb(227, 239, 249)",
+        "color": "rgb(5, 79, 150)",
+        "font": "",
+        "fontWeight": "600",
+        "border": "0px none rgb(5, 79, 150)",
+        "borderRadius": "4px",
+        "boxShadow": "rgb(5, 79, 150) 2px 0px 0px 0px inset",
+        "padding": "6px 10px",
+        "gap": "8px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "HEADER:products-heading products-toolbar:4:4",
+      "rect": {
+        "x": 224,
+        "y": 52,
+        "width": 1142,
+        "height": 48
+      },
+      "text": "Yeni məhsul\nYeni qrup\nFiltr\n21 qrup · 138 məhsul",
+      "style": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "8px 12px",
+        "gap": "8px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "new-product:5",
+      "rect": {
+        "x": 236,
+        "y": 60,
+        "width": 122.390625,
+        "height": 32
+      },
+      "text": "Yeni məhsul",
+      "style": {
+        "backgroundColor": "rgb(5, 79, 150)",
+        "color": "rgb(255, 255, 255)",
+        "font": "",
+        "fontWeight": "600",
+        "border": "1px solid rgb(5, 79, 150)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 11px",
+        "gap": "6px",
+        "textAlign": "center"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "new-group:6",
+      "rect": {
+        "x": 366.390625,
+        "y": 60,
+        "width": 105.46875,
+        "height": 32
+      },
+      "text": "Yeni qrup",
+      "style": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "550",
+        "border": "1px solid rgb(204, 213, 222)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 11px",
+        "gap": "6px",
+        "textAlign": "center"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "filter:7",
+      "rect": {
+        "x": 877.859375,
+        "y": 60,
+        "width": 70.125,
+        "height": 32
+      },
+      "text": "Filtr",
+      "style": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "550",
+        "border": "1px solid rgb(204, 213, 222)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 11px",
+        "gap": "6px",
+        "textAlign": "center"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": "false",
+        "ariaExpanded": "false"
+      }
+    },
+    {
+      "id": "DIV:products-table-scroll:8:8",
+      "rect": {
+        "x": 224,
+        "y": 100,
+        "width": 1142,
+        "height": 636
+      },
+      "text": "Məhsul / qrup adı\tSistem ID-si\tQiymət (AZN)\tKart\n\nAraqlar\n4 məhsul\n\t\t\t\n\n\nDesertlər\n1 məhsul\n\t\t\t\n\n\nƏlavələr\n6 məhsul\n\t\t\t\n\n\nFast food\n16 məhsul\n\t\t\t\n\n\nİs",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "THEAD::9:9",
+      "rect": {
+        "x": 224,
+        "y": 100,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Məhsul / qrup adı\tSistem ID-si\tQiymət (AZN)\tKart",
+      "style": {
+        "backgroundColor": "rgb(240, 243, 246)",
+        "color": "rgb(70, 87, 106)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(70, 87, 106)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:10:10",
+      "rect": {
+        "x": 224,
+        "y": 132,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Araqlar\n4 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:11:11",
+      "rect": {
+        "x": 224,
+        "y": 164,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Desertlər\n1 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:12:12",
+      "rect": {
+        "x": 224,
+        "y": 196,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Əlavələr\n6 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:13:13",
+      "rect": {
+        "x": 224,
+        "y": 228,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Fast food\n16 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:14:14",
+      "rect": {
+        "x": 224,
+        "y": 260,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "İsti içkilər\n8 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:15:15",
+      "rect": {
+        "x": 224,
+        "y": 292,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "İsti yeməklər\n21 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:16:16",
+      "rect": {
+        "x": 224,
+        "y": 324,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Likor\n2 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:17:17",
+      "rect": {
+        "x": 224,
+        "y": 356,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Meyvə assorti\n2 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group open:18:18",
+      "rect": {
+        "x": 224,
+        "y": 388,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Meyvələr\n6 məhsul",
+      "style": {
+        "backgroundColor": "rgb(237, 241, 245)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "demo-portağal:19",
+      "rect": {
+        "x": 224,
+        "y": 516,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Portağal\n\t000064\t3,50",
+      "style": {
+        "backgroundColor": "rgb(199, 223, 243)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TD::20:20",
+      "rect": {
+        "x": 224,
+        "y": 516,
+        "width": 820,
+        "height": 32
+      },
+      "text": "Portağal",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "rgb(5, 79, 150) 3px 0px 0px 0px inset, rgb(227, 231, 235) 0px -1px 0px 0px inset",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TD:tree-serial:21:21",
+      "rect": {
+        "x": 1044,
+        "y": 516,
+        "width": 126,
+        "height": 32
+      },
+      "text": "000064",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(5, 79, 150)",
+        "font": "",
+        "fontWeight": "500",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "rgb(227, 231, 235) 0px -1px 0px 0px inset",
+        "padding": "4px 12px",
+        "gap": "normal",
+        "textAlign": "right"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TD:tree-price:22:22",
+      "rect": {
+        "x": 1170,
+        "y": 516,
+        "width": 144,
+        "height": 32
+      },
+      "text": "3,50",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(5, 79, 150)",
+        "font": "",
+        "fontWeight": "500",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "rgb(227, 231, 235) 0px -1px 0px 0px inset",
+        "padding": "4px 14px",
+        "gap": "normal",
+        "textAlign": "right"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TD:tree-card-cell:23:23",
+      "rect": {
+        "x": 1314,
+        "y": 516,
+        "width": 52,
+        "height": 32
+      },
+      "text": null,
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "rgb(227, 231, 235) 0px -1px 0px 0px inset",
+        "padding": "2px 8px",
+        "gap": "normal",
+        "textAlign": "center"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:24:24",
+      "rect": {
+        "x": 224,
+        "y": 612,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Salatlar\n6 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:25:25",
+      "rect": {
+        "x": 224,
+        "y": 644,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Şorbalar\n6 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:26:26",
+      "rect": {
+        "x": 224,
+        "y": 676,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Soyuq qəlyanaltılar\n6 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:27:27",
+      "rect": {
+        "x": 224,
+        "y": 708,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "İsti qəlyanaltılar\n6 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:28:28",
+      "rect": {
+        "x": 224,
+        "y": 740,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Kabablar\n6 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:29:29",
+      "rect": {
+        "x": 224,
+        "y": 772,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Balıq yeməkləri\n6 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:30:30",
+      "rect": {
+        "x": 224,
+        "y": 804,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Qarnirlər\n6 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:31:31",
+      "rect": {
+        "x": 224,
+        "y": 836,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Çörəklər\n6 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:32:32",
+      "rect": {
+        "x": 224,
+        "y": 868,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Soyuq içkilər\n6 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:33:33",
+      "rect": {
+        "x": 224,
+        "y": 900,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Şirələr\n6 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:34:34",
+      "rect": {
+        "x": 224,
+        "y": 932,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Pivələr\n6 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "TR:tree-group:35:35",
+      "rect": {
+        "x": 224,
+        "y": 964,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Şərablar\n6 məhsul",
+      "style": {
+        "backgroundColor": "rgb(247, 248, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "FOOTER:catalog-status:36:36",
+      "rect": {
+        "x": 224,
+        "y": 736,
+        "width": 1142,
+        "height": 32
+      },
+      "text": "Seçilib: Portağal · 000064\n↑↓ Seç   Enter Kartı aç",
+      "style": {
+        "backgroundColor": "rgb(245, 247, 249)",
+        "color": "rgb(89, 107, 125)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "4px 12px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "catalog-dialog:37",
+      "rect": {
+        "x": 275,
+        "y": 188,
+        "width": 816,
+        "height": 392
+      },
+      "text": "Məhsul kartı\nƏsas məlumatlar\nMəhsulun adı*\nSistem ID-si\nArtikul\nÖlçü vahidi\nTəyin edilməyib\nQrup*\nMeyvələr\nNöv\nTəyin edilməyib\nSatış qiyməti (AZN)\nAnb",
+      "style": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "1px solid rgb(197, 207, 217)",
+        "borderRadius": "8px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "HEADER:catalog-modal-head:38:38",
+      "rect": {
+        "x": 276,
+        "y": 189,
+        "width": 814,
+        "height": 49
+      },
+      "text": "Məhsul kartı",
+      "style": {
+        "backgroundColor": "rgb(245, 247, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "8px 12px 8px 16px",
+        "gap": "8px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "dismiss:39",
+      "rect": {
+        "x": 1046,
+        "y": 197,
+        "width": 32,
+        "height": 32
+      },
+      "text": null,
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "550",
+        "border": "1px solid rgba(0, 0, 0, 0)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 11px",
+        "gap": "6px",
+        "textAlign": "center"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "DIV:catalog-modal-body product-card-body:40:40",
+      "rect": {
+        "x": 276,
+        "y": 238,
+        "width": 814,
+        "height": 292
+      },
+      "text": "Əsas məlumatlar\nMəhsulun adı*\nSistem ID-si\nArtikul\nÖlçü vahidi\nTəyin edilməyib\nQrup*\nMeyvələr\nNöv\nTəyin edilməyib\nSatış qiyməti (AZN)\nAnbar\nTəyin edil",
+      "style": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "16px",
+        "gap": "12px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "DIV:product-fields:41:41",
+      "rect": {
+        "x": 292,
+        "y": 254,
+        "width": 590,
+        "height": 260
+      },
+      "text": "Əsas məlumatlar\nMəhsulun adı*\nSistem ID-si\nArtikul\nÖlçü vahidi\nTəyin edilməyib\nQrup*\nMeyvələr\nNöv\nTəyin edilməyib\nSatış qiyməti (AZN)\nAnbar\nTəyin edil",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "8px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "LABEL:catalog-field:42:42",
+      "rect": {
+        "x": 292,
+        "y": 282,
+        "width": 590,
+        "height": 52
+      },
+      "text": "Məhsulun adı*",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(70, 87, 106)",
+        "font": "",
+        "fontWeight": "500",
+        "border": "0px none rgb(70, 87, 106)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "4px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "new-name:43",
+      "rect": {
+        "x": 292,
+        "y": 302,
+        "width": 590,
+        "height": 32
+      },
+      "text": null,
+      "style": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "1px solid rgb(204, 213, 222)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 8px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "DIV:compact-field-row short-fields:44:44",
+      "rect": {
+        "x": 292,
+        "y": 342,
+        "width": 590,
+        "height": 52
+      },
+      "text": "Sistem ID-si\nArtikul\nÖlçü vahidi\nTəyin edilməyib",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "12px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "LABEL:catalog-field:45:45",
+      "rect": {
+        "x": 292,
+        "y": 342,
+        "width": 188.65625,
+        "height": 52
+      },
+      "text": "Sistem ID-si",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(70, 87, 106)",
+        "font": "",
+        "fontWeight": "500",
+        "border": "0px none rgb(70, 87, 106)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "4px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "product-system-id:46",
+      "rect": {
+        "x": 292,
+        "y": 362,
+        "width": 188.65625,
+        "height": 32
+      },
+      "text": null,
+      "style": {
+        "backgroundColor": "rgb(240, 243, 246)",
+        "color": "rgb(70, 87, 106)",
+        "font": "",
+        "fontWeight": "500",
+        "border": "1px solid rgb(214, 222, 230)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 8px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": true,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "LABEL:catalog-field:47:47",
+      "rect": {
+        "x": 492.65625,
+        "y": 342,
+        "width": 188.671875,
+        "height": 52
+      },
+      "text": "Artikul",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(70, 87, 106)",
+        "font": "",
+        "fontWeight": "500",
+        "border": "0px none rgb(70, 87, 106)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "4px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "new-artikul:48",
+      "rect": {
+        "x": 492.65625,
+        "y": 362,
+        "width": 188.671875,
+        "height": 32
+      },
+      "text": null,
+      "style": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "1px solid rgb(204, 213, 222)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 8px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "DIV:catalog-field:49:49",
+      "rect": {
+        "x": 693.328125,
+        "y": 342,
+        "width": 188.671875,
+        "height": 52
+      },
+      "text": "Ölçü vahidi\nTəyin edilməyib",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(70, 87, 106)",
+        "font": "",
+        "fontWeight": "500",
+        "border": "0px none rgb(70, 87, 106)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "4px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "product-unit:50",
+      "rect": {
+        "x": 693.328125,
+        "y": 362,
+        "width": 188.671875,
+        "height": 32
+      },
+      "text": "Təyin edilməyib",
+      "style": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "1px solid rgb(204, 213, 222)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 8px",
+        "gap": "8px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": "false"
+      }
+    },
+    {
+      "id": "DIV:compact-field-row classification-fields:51:51",
+      "rect": {
+        "x": 292,
+        "y": 402,
+        "width": 590,
+        "height": 52
+      },
+      "text": "Qrup*\nMeyvələr\nNöv\nTəyin edilməyib",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "12px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "DIV:catalog-field:52:52",
+      "rect": {
+        "x": 292,
+        "y": 402,
+        "width": 289,
+        "height": 52
+      },
+      "text": "Qrup*\nMeyvələr",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(70, 87, 106)",
+        "font": "",
+        "fontWeight": "500",
+        "border": "0px none rgb(70, 87, 106)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "4px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "product-group:53",
+      "rect": {
+        "x": 292,
+        "y": 422,
+        "width": 289,
+        "height": 32
+      },
+      "text": "Meyvələr",
+      "style": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "1px solid rgb(204, 213, 222)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 8px",
+        "gap": "8px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": "false"
+      }
+    },
+    {
+      "id": "DIV:catalog-field:54:54",
+      "rect": {
+        "x": 593,
+        "y": 402,
+        "width": 289,
+        "height": 52
+      },
+      "text": "Növ\nTəyin edilməyib",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(70, 87, 106)",
+        "font": "",
+        "fontWeight": "500",
+        "border": "0px none rgb(70, 87, 106)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "4px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "product-type:55",
+      "rect": {
+        "x": 593,
+        "y": 422,
+        "width": 289,
+        "height": 32
+      },
+      "text": "Təyin edilməyib",
+      "style": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "1px solid rgb(204, 213, 222)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 8px",
+        "gap": "8px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": "false"
+      }
+    },
+    {
+      "id": "DIV:compact-field-row business-fields:56:56",
+      "rect": {
+        "x": 292,
+        "y": 462,
+        "width": 590,
+        "height": 52
+      },
+      "text": "Satış qiyməti (AZN)\nAnbar\nTəyin edilməyib\nSifariş çap printeri\nQrupdan götür — Təyin edilməyib",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "12px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "LABEL:catalog-field:57:57",
+      "rect": {
+        "x": 292,
+        "y": 462,
+        "width": 120,
+        "height": 52
+      },
+      "text": "Satış qiyməti (AZN)",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(70, 87, 106)",
+        "font": "",
+        "fontWeight": "500",
+        "border": "0px none rgb(70, 87, 106)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "4px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "new-price:58",
+      "rect": {
+        "x": 292,
+        "y": 482,
+        "width": 120,
+        "height": 32
+      },
+      "text": null,
+      "style": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "1px solid rgb(204, 213, 222)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 8px",
+        "gap": "normal",
+        "textAlign": "right"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "DIV:catalog-field:59:59",
+      "rect": {
+        "x": 424,
+        "y": 462,
+        "width": 178.390625,
+        "height": 52
+      },
+      "text": "Anbar\nTəyin edilməyib",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(70, 87, 106)",
+        "font": "",
+        "fontWeight": "500",
+        "border": "0px none rgb(70, 87, 106)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "4px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "product-warehouse:60",
+      "rect": {
+        "x": 424,
+        "y": 482,
+        "width": 178.390625,
+        "height": 32
+      },
+      "text": "Təyin edilməyib",
+      "style": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "1px solid rgb(204, 213, 222)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 8px",
+        "gap": "8px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": "false"
+      }
+    },
+    {
+      "id": "DIV:catalog-field:61:61",
+      "rect": {
+        "x": 614.390625,
+        "y": 462,
+        "width": 267.609375,
+        "height": 52
+      },
+      "text": "Sifariş çap printeri\nQrupdan götür — Təyin edilməyib",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(70, 87, 106)",
+        "font": "",
+        "fontWeight": "500",
+        "border": "0px none rgb(70, 87, 106)",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "4px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "product-printer:62",
+      "rect": {
+        "x": 614.390625,
+        "y": 482,
+        "width": 267.609375,
+        "height": 32
+      },
+      "text": "Qrupdan götür — Təyin edilməyib",
+      "style": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "1px solid rgb(204, 213, 222)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 8px",
+        "gap": "8px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": "false"
+      }
+    },
+    {
+      "id": "SECTION:product-photo:63:63",
+      "rect": {
+        "x": 898,
+        "y": 254,
+        "width": 176,
+        "height": 241
+      },
+      "text": "Şəkil\n640 × 640 px\nTövsiyə olunan ölçü\nJPG / PNG / WebP\nMaks. 2 MB\nŞəkil seç",
+      "style": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "0px none rgb(23, 37, 54)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "8px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "DIV:photo-preview:64:64",
+      "rect": {
+        "x": 898,
+        "y": 279,
+        "width": 176,
+        "height": 176
+      },
+      "text": "640 × 640 px\nTövsiyə olunan ölçü\nJPG / PNG / WebP\nMaks. 2 MB",
+      "style": {
+        "backgroundColor": "rgb(245, 247, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "1px solid rgb(204, 213, 222)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "0px",
+        "gap": "normal",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "photo-choose:65",
+      "rect": {
+        "x": 898,
+        "y": 463,
+        "width": 140,
+        "height": 32
+      },
+      "text": "Şəkil seç",
+      "style": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "550",
+        "border": "1px solid rgb(204, 213, 222)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 6px",
+        "gap": "6px",
+        "textAlign": "center"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "FOOTER:catalog-modal-footer:66:66",
+      "rect": {
+        "x": 276,
+        "y": 530,
+        "width": 814,
+        "height": 49
+      },
+      "text": "İmtina\nYadda saxla",
+      "style": {
+        "backgroundColor": "rgb(245, 247, 249)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "400",
+        "border": "",
+        "borderRadius": "0px",
+        "boxShadow": "none",
+        "padding": "8px 16px",
+        "gap": "8px",
+        "textAlign": "start"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "dismiss:67",
+      "rect": {
+        "x": 838,
+        "y": 539,
+        "width": 100,
+        "height": 32
+      },
+      "text": "İmtina",
+      "style": {
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(23, 37, 54)",
+        "font": "",
+        "fontWeight": "550",
+        "border": "1px solid rgb(204, 213, 222)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 11px",
+        "gap": "6px",
+        "textAlign": "center"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    },
+    {
+      "id": "BUTTON:catalog-btn primary:68:68",
+      "rect": {
+        "x": 946,
+        "y": 539,
+        "width": 128,
+        "height": 32
+      },
+      "text": "Yadda saxla",
+      "style": {
+        "backgroundColor": "rgb(5, 79, 150)",
+        "color": "rgb(255, 255, 255)",
+        "font": "",
+        "fontWeight": "600",
+        "border": "1px solid rgb(5, 79, 150)",
+        "borderRadius": "4px",
+        "boxShadow": "none",
+        "padding": "5px 11px",
+        "gap": "6px",
+        "textAlign": "center"
+      },
+      "attributes": {
+        "readonly": false,
+        "disabled": false,
+        "ariaPressed": null,
+        "ariaExpanded": null
+      }
+    }
+  ]
+}

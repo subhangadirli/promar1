@@ -1,0 +1,42 @@
+{
+  "version": "2026-12-05-v6",
+  "scope": {
+    "prototype": "Filtered category-product seam 12 CSS px, existing standard product cell dimensions retained through independent 14px sizing reserve; unfiltered catalog/category modes unchanged. Pending cancellation appearance excluded.",
+    "unsupported": [
+      "Unimplemented business/backend/printing/payment services",
+      "Placeholder user/area editing and report operations",
+      "Native Android/Windows/DPI rendering; these require target hardware/runtime verification"
+    ],
+    "excluded": [
+      "Compact cancellation PIN candidate",
+      "Simulator toolbar and rejected/archived palettes",
+      "Unbounded combinations of transient user input and scroll positions"
+    ],
+    "approvedDelta": "Only filtered seam height decreases 14→12px and gradient final fade stop 12→10px; product pane cells shift up exactly 2px without resizing, other modes/areas unchanged. Updated exact-seam QA assertions.",
+    "baseVersion": "2026-12-05-v5",
+    "baseManifestSha256": "31220a962b0d6188f6217b3ec568629edf4f853887da70dddaede228f29d1dd3",
+    "pending": [
+      {
+        "feature": "Compact cancellation PIN dialogs",
+        "status": "not approved",
+        "review": "docs/ui/reviews/2026-12-05-cancel-dialog-candidate/",
+        "reference": "Original approved v2 cancellation retained in this baseline."
+      }
+    ],
+    "preparation": "Hash-verified v5 source copy; exact two CSS tokens and gradient stop, two sizing JS lines, four QA assertion lines, two UX clauses. Pending cancellation changes excluded using known fingerprints for independent live delta verification.",
+    "exactCssEdits": [
+      {
+        "before": ".hall-summary .open-order-row { flex-shrink: 0; grid-template-columns: minmax(0,1fr) auto 20px; gap: 10px; min-height: 68px; padding: 10px 14px 10px 16px; background: var(--surface); box-shadow: 0 2px 4px -2px rgba(23,43,64,.22); }",
+        "after": ".hall-summary .open-order-row { --open-row-shadow: 0 -2px 4px -1px rgba(23,43,64,.20), 0 2px 4px -2px rgba(23,43,64,.22); flex-shrink: 0; grid-template-columns: minmax(0,1fr) auto 20px; gap: 10px; min-height: 68px; padding: 9px 13px 10px 15px; background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--open-row-shadow); }"
+      },
+      {
+        "before": ".hall-summary .open-order-row.selected { background: var(--accent-soft); box-shadow: inset 3px 0 var(--interaction-blue), 0 2px 4px -2px rgba(23,43,64,.22); }",
+        "after": ".hall-summary .open-order-row.selected { background: var(--accent-soft); box-shadow: inset 3px 0 var(--interaction-blue), var(--open-row-shadow); }"
+      },
+      {
+        "before": "  .hall-summary .open-order-row { padding-inline: 12px; gap: 6px; }",
+        "after": "  .hall-summary .open-order-row { padding-inline: 11px; gap: 6px; }"
+      }
+    ]
+  }
+}

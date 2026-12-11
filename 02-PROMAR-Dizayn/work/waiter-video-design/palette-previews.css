@@ -1,0 +1,118 @@
+/* PROMAR POS colour studies. All three use exactly the same working layout.
+   Colour rationale informed by unslop (Damir Sokolovsky, CC BY 4.0). */
+:root[data-palette="mineral"] {
+  --canvas:#dedbd4; --paper:#e6e2da; --surface:#f2f0eb; --surface-alt:#eae7e0;
+  --raised:#e2ded5; --catalog-navigation:#d6d2c8;
+  --ink:#222722; --secondary:#444d47; --muted:#535b52;
+  --line:#c9c5ba; --line-strong:#aaa69b; --blue-line:#c9c5ba; --blue-wash:#eae7e0;
+  --accent-soft:#dceaf4; --selection-border:#a6c4dc; --selection-edge:#054f96;
+  --accent-ink:#054f96; --brand-ink:#054f96; --focus:#054f96;
+  --primary-fill:#054f96; --primary-hover:#06437d; --primary-on:#fff;
+  --kitchen-fill:#18766b; --kitchen-hover:#12665c; --kitchen-on:#fff;
+  --price-background:#e7e3db; --price-ink:#36443f;
+  --negative:#a2312b; --negative-soft:#f5e2de; --negative-border:#cda59d;
+  --header-bg:#e6e2da; --header-ink:#222722; --header-secondary:#505650; --header-line:#c3beb3;
+  --header-button:#f2f0eb; --header-hover:#d8d3c9; --header-brand:#054f96;
+  --toast-bg:#303c37; --toast-on:#ffffff;
+}
+
+:root[data-palette="steel"] {
+  --canvas:#d7dce0; --paper:#e0e4e6; --surface:#f1f2f2; --surface-alt:#e8eaeb;
+  --raised:#dce1e4; --catalog-navigation:#d0d8dd;
+  --ink:#18282f; --secondary:#364b55; --muted:#485960;
+  --line:#bdc7cb; --line-strong:#9baeb6; --blue-line:#bdc7cb; --blue-wash:#e8eaeb;
+  --accent-soft:#d4e8f7; --selection-border:#9fbed5; --selection-edge:#054f96;
+  --accent-ink:#054f96; --brand-ink:#054f96; --focus:#054f96;
+  --primary-fill:#054f96; --primary-hover:#034783; --primary-on:#fff;
+  --kitchen-fill:#7fc2fa; --kitchen-hover:#64b0f3; --kitchen-on:#12344c;
+  --price-background:#e0e5e7; --price-ink:#334955;
+  --negative:#a12e31; --negative-soft:#f7e1e0; --negative-border:#dbadac;
+  --header-bg:#054f96; --header-ink:#fff; --header-secondary:#d1e8fc; --header-line:#4082ba;
+  --header-button:#175fa0; --header-hover:#286eae; --header-brand:#7fc2fa;
+  --toast-bg:#233942; --toast-on:#ffffff;
+}
+
+:root[data-palette="graphite"] {
+  color-scheme:dark;
+  --canvas:#1c2025; --paper:#292e34; --surface:#2c3036; --surface-alt:#252a30;
+  --raised:#373d44; --catalog-navigation:#363b42;
+  --ink:#f1f2f3; --secondary:#d4d9dc; --muted:#b2bdc4;
+  --line:#444b53; --line-strong:#5c6872; --blue-line:#444b53; --blue-wash:#30363d;
+  --accent-soft:#233d53; --selection-border:#496a86; --selection-edge:#7fc2fa;
+  --accent-ink:#a6d4fd; --brand-ink:#a6d4fd; --focus:#7fc2fa;
+  --primary-fill:#0864af; --primary-hover:#075b9e; --primary-on:#ffffff;
+  --kitchen-fill:#7fc2fa; --kitchen-hover:#a0d1fa; --kitchen-on:#152c40;
+  --price-background:#373d44; --price-ink:#e1e7eb;
+  --negative:#ffb1a9; --negative-soft:#573637; --negative-border:#7e5050;
+  --header-bg:#22272c; --header-ink:#f1f2f3; --header-secondary:#c2cbd2; --header-line:#444b53;
+  --header-button:#343a41; --header-hover:#414a54; --header-brand:#7fc2fa;
+  --toast-bg:#e8ecef; --toast-on:#202a33;
+}
+
+/* Surface steps and controls use a single role-based palette. */
+:root[data-palette] .topbar { background:var(--header-bg); border-color:var(--header-line); color:var(--header-ink); }
+:root[data-palette] .topbar .brand { border-color:var(--header-line); }
+:root[data-palette] .topbar .brand-product { color:var(--header-brand); }
+:root[data-palette] .topbar .breadcrumb { color:var(--header-secondary); }
+:root[data-palette] .topbar .breadcrumb strong, :root[data-palette] .topbar .operator { color:var(--header-ink); }
+:root[data-palette] .topbar .top-btn { background:var(--header-button); border-color:var(--header-line); color:var(--header-ink); }
+:root[data-palette] .topbar .top-btn:hover:not(:disabled) { background:var(--header-hover); }
+:root[data-palette] .topbar .muted { color:var(--header-secondary); }
+:root[data-palette] .product-credit, :root[data-palette] .pin-heading .muted { color:var(--brand-ink); }
+:root[data-palette] .statusbar { background:var(--paper); }
+
+:root[data-palette] .btn { color:var(--ink); background:var(--surface); border-color:var(--line-strong); }
+:root[data-palette] .btn:hover:not(:disabled), :root[data-palette] .btn:active:not(:disabled) { background:var(--raised); border-color:var(--line-strong); }
+:root[data-palette] .btn.secondary, :root[data-palette] .qty-display { background:var(--raised); border-color:var(--line); color:var(--ink); }
+:root[data-palette] .btn.secondary:hover:not(:disabled), :root[data-palette] button.qty-display:hover:not(:disabled) { background:var(--surface); border-color:var(--line-strong); }
+:root[data-palette] .btn.primary { background:var(--primary-fill); border-color:var(--primary-fill); color:var(--primary-on); }
+:root[data-palette] .btn.primary:hover:not(:disabled), :root[data-palette] .btn.primary:active:not(:disabled) { background:var(--primary-hover); border-color:var(--primary-hover); color:var(--primary-on); }
+:root[data-palette] .btn.accent { background:var(--kitchen-fill); border-color:var(--kitchen-fill); color:var(--kitchen-on); }
+:root[data-palette] .btn.accent:hover:not(:disabled), :root[data-palette] .btn.accent:active:not(:disabled) { background:var(--kitchen-hover); border-color:var(--kitchen-hover); color:var(--kitchen-on); }
+:root[data-palette] .btn.danger { color:var(--negative); background:var(--surface); border-color:var(--negative-border); }
+:root[data-palette] .btn.danger:hover:not(:disabled), :root[data-palette] .btn.danger:active:not(:disabled) { color:var(--negative); background:var(--negative-soft); border-color:var(--negative-border); }
+:root[data-palette] .btn.active, :root[data-palette] .btn.selected, :root[data-palette] .btn[aria-pressed="true"] { background:var(--accent-soft); color:var(--accent-ink); border-color:var(--selection-border); }
+:root[data-palette] .ticket-tabs button.active { background:var(--accent-soft); border-color:var(--selection-border); color:var(--accent-ink); }
+
+:root[data-palette] .receipt-table tbody tr:not(.selected):not([aria-selected=true]):nth-child(even) td { background:var(--surface-alt); }
+:root[data-palette] .receipt-table tbody tr:not(.selected):not([aria-selected=true]):hover td { background:var(--raised); }
+:root[data-palette] .receipt-table tbody tr.selected td, :root[data-palette] .receipt-table tbody tr[aria-selected=true] td { background:var(--accent-soft); border-bottom-color:var(--selection-border); }
+:root[data-palette] .receipt-table tbody tr.selected td:first-child, :root[data-palette] .receipt-table tbody tr[aria-selected=true] td:first-child { box-shadow:inset 4px 0 var(--selection-edge); }
+:root[data-palette] .receipt-table tbody tr.selected .item-meta { color:var(--secondary); }
+:root[data-palette] .order-layout .receipt-total, :root[data-palette] .order-layout .row-nav { background:var(--paper); }
+:root[data-palette] .order-layout .total-value { color:var(--brand-ink); }
+
+:root[data-palette] .catalog-categories { border-bottom-color:var(--line-strong); background:var(--catalog-navigation); }
+:root[data-palette] .catalog-categories .category-btn { color:var(--ink); background:var(--catalog-navigation); border-right-color:var(--line); border-bottom-color:var(--line); }
+:root[data-palette] .catalog-categories .category-btn:hover:not(:disabled) { color:var(--ink); background:var(--raised); }
+:root[data-palette] .catalog-categories .category-btn[aria-pressed=true] { background:var(--primary-fill); color:var(--primary-on); }
+:root[data-palette] .catalog-categories .category-btn[aria-pressed=true]:hover { background:var(--primary-hover); color:var(--primary-on); }
+:root[data-palette] .catalog-products .catalog-heading { background:var(--paper); }
+:root[data-palette] .catalog-products .catalog-heading-label strong { color:var(--ink); }
+:root[data-palette] .catalog-products .product-btn { background:var(--surface); color:var(--ink); }
+:root[data-palette] .catalog-products .product-btn:hover:not(:disabled) { background:var(--raised); }
+:root[data-palette] .catalog-products .product-btn.active, :root[data-palette] .catalog-products .product-btn[aria-pressed=true] { background:var(--accent-soft); box-shadow:inset 0 0 0 2px var(--selection-edge); }
+:root[data-palette] .catalog-products .product-price { background:var(--price-background); color:var(--price-ink); border-color:var(--line); }
+:root[data-palette] .catalog-products .product-btn.active .product-price, :root[data-palette] .catalog-products .product-btn[aria-pressed=true] .product-price { background:var(--primary-fill); color:var(--primary-on); border-color:var(--primary-fill); }
+:root[data-palette] .operations-panel { background:var(--surface-alt); }
+:root[data-palette] .order-layout .selection-block { background:var(--paper); border-color:var(--line); border-left-color:var(--selection-edge); }
+:root[data-palette] .order-layout .selection-block .btn { background:var(--surface); }
+:root[data-palette] .order-layout .selection-block .btn:hover:not(:disabled) { background:var(--raised); }
+
+/* The same palette extends to the existing adjoining screens and dialogs. */
+:root[data-palette] .table-tile.open, :root[data-palette] .tag.open { background:var(--accent-soft); border-color:var(--selection-border); color:var(--accent-ink); }
+:root[data-palette] .table-tile.open::before { background:var(--selection-edge); }
+:root[data-palette] .table-tile.open .table-state { color:var(--accent-ink); }
+:root[data-palette] .table-tile.selected, :root[data-palette] .table-tile[aria-pressed=true] { border-color:var(--selection-edge); box-shadow:inset 0 0 0 1px var(--selection-edge); }
+:root[data-palette] .table-tile:hover:not(:disabled), :root[data-palette] .menu-tile:hover, :root[data-palette] .keypad-grid button:hover:not(:disabled) { background:var(--raised); border-color:var(--line-strong); }
+:root[data-palette] .keypad-grid button:active:not(:disabled) { background:var(--accent-soft); }
+:root[data-palette] dialog.modal { background:var(--surface); border-color:var(--line-strong); }
+:root[data-palette] dialog.modal::backdrop { background:rgba(14,19,24,.56); }
+:root[data-palette] .modal input, :root[data-palette] .modal select { background:var(--raised); color:var(--ink); border-color:var(--line-strong); }
+:root[data-palette] .transfer-table tr.selected td { background:var(--accent-soft); }
+:root[data-palette] .transfer-table tr.selected td:first-child { box-shadow:inset 4px 0 var(--selection-edge); }
+:root[data-palette] .toast { background:var(--toast-bg); color:var(--toast-on); border-color:var(--line-strong); }
+:root[data-palette="graphite"] .status-dot { background:#6acb9a; }
+:root[data-palette="steel"] .topbar .promar-logo, :root[data-palette="graphite"] .topbar .promar-logo,
+:root[data-palette="graphite"] .pin-heading .pin-promar-logo { content:var(--palette-logo); }
+:root[data-palette="steel"] .topbar :focus-visible { outline-color:var(--promar-sky); }

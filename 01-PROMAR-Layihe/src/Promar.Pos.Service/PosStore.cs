@@ -1,0 +1,467 @@
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+
+namespace Promar.Pos.Service;
+
+internal sealed class PosStore(PosOptions options) : IDisposable
+{
+    private const int MaxOrderLines = 500;
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private readonly string _path = options.ResolveDatabasePath();
+    private FileStream? _instanceLock;
+
+    public void Initialize()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        _instanceLock = new FileStream(_path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        using var connection = Open();
+        using (var journal = Command(connection, null, "PRAGMA journal_mode=WAL;"))
+            journal.ExecuteScalar();
+
+        using var transaction = connection.BeginTransaction(deferred: false);
+        using (var schema = Command(connection, transaction, """
+            CREATE TABLE IF NOT EXISTS pos_tables (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS products (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                category TEXT NOT NULL,
+                price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+                send_to_kitchen INTEGER NOT NULL CHECK (send_to_kitchen IN (0, 1)),
+                active INTEGER NOT NULL CHECK (active IN (0, 1))
+            );
+            CREATE TABLE IF NOT EXISTS order_lines (
+                table_id INTEGER NOT NULL REFERENCES pos_tables(id),
+                product_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 999),
+                sent_quantity INTEGER NOT NULL CHECK (sent_quantity BETWEEN 0 AND quantity),
+                unit_price_cents INTEGER NOT NULL CHECK (unit_price_cents >= 0),
+                send_to_kitchen INTEGER NOT NULL CHECK (send_to_kitchen IN (0, 1)),
+                PRIMARY KEY (table_id, product_id)
+            );
+            CREATE TABLE IF NOT EXISTS sales (
+                id TEXT PRIMARY KEY,
+                table_id INTEGER NOT NULL REFERENCES pos_tables(id),
+                body TEXT NOT NULL,
+                cloud_sent_at INTEGER
+            );
+            CREATE TABLE IF NOT EXISTS print_jobs (
+                id TEXT PRIMARY KEY,
+                kind TEXT NOT NULL CHECK (kind IN ('kitchen', 'bill')),
+                table_id INTEGER NOT NULL REFERENCES pos_tables(id),
+                created_at INTEGER NOT NULL,
+                payload BLOB NOT NULL,
+                status TEXT NOT NULL CHECK (status IN ('queued', 'printing', 'sent', 'failed', 'uncertain')),
+                attempts INTEGER NOT NULL DEFAULT 0,
+                available_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS ix_print_jobs_status ON print_jobs(status, kind, available_at);
+            CREATE INDEX IF NOT EXISTS ix_sales_cloud_sent_at ON sales(cloud_sent_at);
+            """))
+            schema.ExecuteNonQuery();
+
+        // The exclusive service lock proves any prior sender has stopped. It may have transmitted bytes.
+        using (var recover = Command(connection, transaction, "UPDATE print_jobs SET status = 'uncertain' WHERE status = 'printing';"))
+            recover.ExecuteNonQuery();
+
+        for (var id = 1; id <= options.TableCount; id++)
+        {
+            using var insert = Command(connection, transaction,
+                "INSERT OR IGNORE INTO pos_tables (id, name) VALUES ($id, $name);", ("$id", id), ("$name", $"Masa {id}"));
+            insert.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
+    public void Dispose() => _instanceLock?.Dispose();
+
+    public IReadOnlyList<ProductDto> ReadCatalog()
+    {
+        using var connection = Open();
+        using var select = Command(connection, null,
+            "SELECT id, name, category, price_cents, send_to_kitchen, active FROM products ORDER BY category, name, id;");
+        using var reader = select.ExecuteReader();
+        var products = new List<ProductDto>();
+        while (reader.Read())
+        {
+            products.Add(new ProductDto(Guid.Parse(reader.GetString(0)), reader.GetString(1), reader.GetString(2),
+                Money.FromCents(reader.GetInt64(3)), reader.GetBoolean(4), reader.GetBoolean(5)));
+        }
+
+        return products;
+    }
+
+    public IReadOnlyList<TableDto> ReadTables()
+    {
+        using var connection = Open();
+        using var select = Command(connection, null, """
+            SELECT t.id, t.name, COALESCE(SUM(l.quantity * l.unit_price_cents), 0)
+            FROM pos_tables t LEFT JOIN order_lines l ON l.table_id = t.id
+            GROUP BY t.id, t.name ORDER BY t.id;
+            """);
+        using var reader = select.ExecuteReader();
+        var tables = new List<TableDto>();
+        while (reader.Read())
+            tables.Add(new TableDto(reader.GetInt32(0), reader.GetString(1), Money.FromCents(reader.GetInt64(2))));
+
+        return tables;
+    }
+
+    public OrderDto ReadOrder(int tableId)
+    {
+        using var connection = Open();
+        RequireTable(connection, null, tableId);
+        return ViewOrder(connection, null, tableId);
+    }
+
+    public OrderDto ChangeItem(int tableId, ChangeItemRequest request)
+    {
+        if (request.ProductId == Guid.Empty || request.Delta is 0 or < -999 or > 999)
+            throw new PosException(400, "Məhsul və say dəyişikliyi düzgün göstərilməlidir.");
+
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        RequireTable(connection, transaction, tableId);
+        var id = request.ProductId.ToString();
+        var line = ReadLine(connection, transaction, tableId, id);
+        if (line is null)
+        {
+            if (request.Delta < 0)
+                throw new PosException(404, "Məhsul sifarişdə yoxdur.");
+
+            InsertLine(connection, transaction, tableId, id, request.Delta);
+        }
+        else
+        {
+            if (request.Delta > 0)
+                RequireActiveProduct(connection, transaction, id);
+
+            var quantity = line.Quantity + request.Delta;
+            if (quantity < 0 || quantity > 999)
+                throw new PosException(409, "Məhsulun sayı 0–999 aralığında olmalıdır.");
+            if (quantity < line.SentQuantity)
+                throw new PosException(409, "Mətbəxə göndərilmiş miqdar üçün ayrıca ləğv əməliyyatı tələb olunur.");
+
+            using var update = quantity == 0
+                ? Command(connection, transaction, "DELETE FROM order_lines WHERE table_id = $table AND product_id = $id;", ("$table", tableId), ("$id", id))
+                : Command(connection, transaction, "UPDATE order_lines SET quantity = $qty WHERE table_id = $table AND product_id = $id;",
+                    ("$qty", quantity), ("$table", tableId), ("$id", id));
+            update.ExecuteNonQuery();
+        }
+
+        var order = ViewOrder(connection, transaction, tableId);
+        if (request.Delta > 0)
+            RequirePostableOrder(order);
+        transaction.Commit();
+        return order;
+    }
+
+    public PrintResultDto QueueKitchen(int tableId, bool printerConfigured)
+    {
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        var tableName = RequireTable(connection, transaction, tableId);
+        var lines = ReadLines(connection, transaction, tableId);
+        var additions = lines.Where(line => line.SendToKitchen && line.Quantity > line.SentQuantity)
+            .Select(line => (Item: new PrintItemDto(line.Name, line.Quantity - line.SentQuantity), Increment: line.SentQuantity > 0)).ToArray();
+        if (additions.Length == 0)
+            return new PrintResultDto(null, [], "noChanges");
+
+        var id = Guid.NewGuid();
+        var isAdditional = lines.Any(line => line.SentQuantity > 0);
+        InsertPrint(connection, transaction, id, "kitchen", tableId, EscPosReceipt.Kitchen(id, tableName, additions, isAdditional));
+
+        using (var update = Command(connection, transaction, """
+            UPDATE order_lines SET sent_quantity = quantity
+            WHERE table_id = $table AND send_to_kitchen = 1 AND quantity > sent_quantity;
+            """, ("$table", tableId)))
+            update.ExecuteNonQuery();
+
+        transaction.Commit();
+        return new PrintResultDto(id, additions.Select(addition => addition.Item).ToArray(), printerConfigured ? "queued" : "printerUnavailable");
+    }
+
+    public PrintResultDto QueueBill(int tableId, bool printerConfigured)
+    {
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        var tableName = RequireTable(connection, transaction, tableId);
+        var order = ViewOrder(connection, transaction, tableId);
+        if (order.Lines.Count == 0)
+            throw new PosException(409, "Boş sifariş üçün hesab çap edilə bilməz.");
+
+        var id = Guid.NewGuid();
+        InsertPrint(connection, transaction, id, "bill", tableId, EscPosReceipt.Bill(id, tableName, order));
+        transaction.Commit();
+
+        var items = order.Lines.Select(line => new PrintItemDto(line.Name, line.Quantity)).ToArray();
+        return new PrintResultDto(id, items, printerConfigured ? "queued" : "printerUnavailable");
+    }
+
+    public SaleDto Checkout(int tableId, CheckoutRequest request)
+    {
+        if (request.OperationId == Guid.Empty || request.PaymentMethod is not ("cash" or "card"))
+            throw new PosException(400, "Əməliyyat ID-si və nağd və ya kart ödənişi tələb olunur.");
+
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        RequireTable(connection, transaction, tableId);
+        var operation = request.OperationId.ToString();
+        using (var lookup = Command(connection, transaction, "SELECT body FROM sales WHERE id = $id;", ("$id", operation)))
+        {
+            if (lookup.ExecuteScalar() is string existing)
+            {
+                var priorSale = JsonSerializer.Deserialize<SaleDto>(existing, JsonOptions)!;
+                if (priorSale.TableId != tableId || priorSale.PaymentMethod != request.PaymentMethod)
+                    throw new PosException(409, "Bu əməliyyat ID-si başqa ödənişə aiddir.");
+
+                return priorSale;
+            }
+        }
+
+        var order = ViewOrder(connection, transaction, tableId);
+        if (order.Lines.Count == 0)
+            throw new PosException(409, "Boş sifariş bağlana bilməz.");
+        RequirePostableOrder(order);
+
+        var sale = new SaleDto(request.OperationId, tableId, DateTimeOffset.UtcNow, order.Total, request.PaymentMethod,
+            order.Lines.Select(line => new SaleLineDto(line.ProductId, line.Name, line.Quantity, line.UnitPrice)).ToArray());
+
+        using (var insert = Command(connection, transaction, "INSERT INTO sales (id, table_id, body) VALUES ($id, $table, $body);",
+                   ("$id", operation), ("$table", tableId), ("$body", JsonSerializer.Serialize(sale, JsonOptions))))
+            insert.ExecuteNonQuery();
+        using (var clear = Command(connection, transaction, "DELETE FROM order_lines WHERE table_id = $table;", ("$table", tableId)))
+            clear.ExecuteNonQuery();
+
+        transaction.Commit();
+        return sale;
+    }
+
+    internal void ReplaceCatalog(IReadOnlyList<ProductDto> products)
+    {
+        if (products.Count > 20_000 || products.Any(product => product is null || product.Id == Guid.Empty ||
+            product.Name is not { Length: > 0 and <= 140 } || string.IsNullOrWhiteSpace(product.Name) || product.Name.Any(char.IsControl) ||
+            product.Category is not { Length: > 0 and <= 100 } || string.IsNullOrWhiteSpace(product.Category) || product.Category.Any(char.IsControl)))
+            throw new PosException(502, "Server kataloqunun formatı düzgün deyil.");
+
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        using (var clear = Command(connection, transaction, "DELETE FROM products;"))
+            clear.ExecuteNonQuery();
+
+        foreach (var product in products)
+        {
+            using var insert = Command(connection, transaction, """
+                INSERT INTO products (id, name, category, price_cents, send_to_kitchen, active)
+                VALUES ($id, $name, $category, $price, $kitchen, $active);
+                """, ("$id", product.Id.ToString()), ("$name", product.Name), ("$category", product.Category),
+                ("$price", Money.ToCents(product.Price)), ("$kitchen", product.SendToKitchen), ("$active", product.Active));
+            insert.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
+    internal IReadOnlyList<SaleDto> PendingSales()
+    {
+        using var connection = Open();
+        using var select = Command(connection, null, "SELECT body FROM sales WHERE cloud_sent_at IS NULL ORDER BY rowid LIMIT 100;");
+        using var reader = select.ExecuteReader();
+        var sales = new List<SaleDto>();
+        while (reader.Read())
+            sales.Add(JsonSerializer.Deserialize<SaleDto>(reader.GetString(0), JsonOptions)!);
+
+        return sales;
+    }
+
+    internal void MarkSaleSynced(Guid saleId)
+    {
+        using var connection = Open();
+        using var update = Command(connection, null, "UPDATE sales SET cloud_sent_at = $now WHERE id = $id;",
+            ("$now", UnixNow()), ("$id", saleId.ToString()));
+        update.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<PrintJobDto> ReadPrintJobs()
+    {
+        using var connection = Open();
+        using var select = Command(connection, null,
+            "SELECT id, kind, table_id, created_at, status, attempts FROM print_jobs ORDER BY rowid DESC LIMIT 100;");
+        using var reader = select.ExecuteReader();
+        var jobs = new List<PrintJobDto>();
+        while (reader.Read())
+        {
+            jobs.Add(new PrintJobDto(Guid.Parse(reader.GetString(0)), reader.GetString(1), reader.GetInt32(2),
+                DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(3)), reader.GetString(4), reader.GetInt32(5)));
+        }
+
+        return jobs;
+    }
+
+    public object RetryPrint(Guid id)
+    {
+        using var connection = Open();
+        using var update = Command(connection, null, """
+            UPDATE print_jobs SET status = 'queued', attempts = 0, available_at = $now
+            WHERE id = $id AND status = 'failed';
+            """, ("$now", UnixNow()), ("$id", id.ToString()));
+        if (update.ExecuteNonQuery() == 0)
+            throw new PosException(409, "Yalnız göndərilmədiyi məlum olan uğursuz çap yenidən növbəyə alına bilər.");
+
+        return new { jobId = id, status = "queued" };
+    }
+
+    internal PrintWork? ClaimPrint(string kind)
+    {
+        var now = UnixNow();
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        using (var recover = Command(connection, transaction, """
+            UPDATE print_jobs SET status = 'uncertain'
+            WHERE status = 'printing' AND available_at < $now;
+            """, ("$now", now)))
+            recover.ExecuteNonQuery();
+
+        PrintWork? work = null;
+        using (var select = Command(connection, transaction, """
+            SELECT id, payload, attempts, available_at, status FROM print_jobs
+            WHERE kind = $kind AND status IN ('queued', 'printing')
+            ORDER BY rowid LIMIT 1;
+            """, ("$kind", kind)))
+        using (var reader = select.ExecuteReader())
+        {
+            if (reader.Read() && reader.GetInt64(3) <= now && reader.GetString(4) == "queued")
+                work = new PrintWork(Guid.Parse(reader.GetString(0)), kind, (byte[])reader.GetValue(1), reader.GetInt32(2) + 1);
+        }
+
+        if (work is not null)
+        {
+            using var claim = Command(connection, transaction, """
+                UPDATE print_jobs SET status = 'printing', attempts = $attempts, available_at = $lease
+                WHERE id = $id;
+                """, ("$attempts", work.Attempts), ("$lease", now + 120_000), ("$id", work.Id.ToString()));
+            claim.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+        return work;
+    }
+
+    internal void FinishPrint(PrintWork work, string state, int delaySeconds = 0)
+    {
+        using var connection = Open();
+        using var update = Command(connection, null, """
+            UPDATE print_jobs SET status = $status, available_at = $available
+            WHERE id = $id AND status = 'printing' AND attempts = $attempts;
+            """, ("$status", state), ("$available", UnixNow() + delaySeconds * 1000L),
+            ("$id", work.Id.ToString()), ("$attempts", work.Attempts));
+        update.ExecuteNonQuery();
+    }
+
+    private SqliteConnection Open()
+    {
+        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = _path,
+            ForeignKeys = true,
+            DefaultTimeout = 10
+        }.ToString());
+        connection.Open();
+        return connection;
+    }
+
+    private static long UnixNow() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+    private static void RequirePostableOrder(OrderDto order)
+    {
+        if (order.Lines.Count > MaxOrderLines || order.Total > Money.MaximumAmount)
+            throw new PosException(409, "Sifariş satıla bilən sətir sayı və ya yekun məbləğ həddini keçir.");
+    }
+
+    private static string RequireTable(SqliteConnection connection, SqliteTransaction? transaction, int tableId)
+    {
+        using var select = Command(connection, transaction, "SELECT name FROM pos_tables WHERE id = $table;", ("$table", tableId));
+        return select.ExecuteScalar() as string ?? throw new PosException(404, "Masa tapılmadı.");
+    }
+
+    private static void RequireActiveProduct(SqliteConnection connection, SqliteTransaction transaction, string productId)
+    {
+        using var select = Command(connection, transaction, "SELECT 1 FROM products WHERE id = $id AND active = 1;", ("$id", productId));
+        if (select.ExecuteScalar() is null)
+            throw new PosException(404, "Aktiv məhsul tapılmadı.");
+    }
+
+    private static void InsertLine(SqliteConnection connection, SqliteTransaction transaction, int tableId, string productId, int quantity)
+    {
+        using var insert = Command(connection, transaction, """
+            INSERT INTO order_lines (table_id, product_id, name, quantity, sent_quantity, unit_price_cents, send_to_kitchen)
+            SELECT $table, id, name, $qty, 0, price_cents, send_to_kitchen FROM products
+            WHERE id = $id AND active = 1;
+            """, ("$table", tableId), ("$qty", quantity), ("$id", productId));
+        if (insert.ExecuteNonQuery() == 0)
+            throw new PosException(404, "Aktiv məhsul tapılmadı.");
+    }
+
+    private static StoredLine? ReadLine(SqliteConnection connection, SqliteTransaction transaction, int tableId, string productId)
+    {
+        using var select = Command(connection, transaction, """
+            SELECT product_id, name, quantity, sent_quantity, unit_price_cents, send_to_kitchen FROM order_lines
+            WHERE table_id = $table AND product_id = $id;
+            """, ("$table", tableId), ("$id", productId));
+        using var reader = select.ExecuteReader();
+        return reader.Read() ? MapLine(reader) : null;
+    }
+
+    private static IReadOnlyList<StoredLine> ReadLines(SqliteConnection connection, SqliteTransaction? transaction, int tableId)
+    {
+        using var select = Command(connection, transaction, """
+            SELECT product_id, name, quantity, sent_quantity, unit_price_cents, send_to_kitchen FROM order_lines
+            WHERE table_id = $table ORDER BY rowid;
+            """, ("$table", tableId));
+        using var reader = select.ExecuteReader();
+        var lines = new List<StoredLine>();
+        while (reader.Read())
+            lines.Add(MapLine(reader));
+
+        return lines;
+    }
+
+    private static StoredLine MapLine(SqliteDataReader reader) => new(Guid.Parse(reader.GetString(0)), reader.GetString(1),
+        reader.GetInt32(2), reader.GetInt32(3), reader.GetInt64(4), reader.GetBoolean(5));
+
+    private static OrderDto ViewOrder(SqliteConnection connection, SqliteTransaction? transaction, int tableId)
+    {
+        var lines = ReadLines(connection, transaction, tableId);
+        return new OrderDto(tableId, lines.Select(line => new OrderLineDto(line.ProductId, line.Name, line.Quantity,
+            line.SentQuantity, Money.FromCents(line.PriceCents))).ToArray(),
+            Money.FromCents(lines.Sum(line => line.Quantity * line.PriceCents)));
+    }
+
+    private static void InsertPrint(SqliteConnection connection, SqliteTransaction transaction, Guid id, string kind, int tableId, byte[] payload)
+    {
+        var now = UnixNow();
+        using var insert = Command(connection, transaction, """
+            INSERT INTO print_jobs (id, kind, table_id, created_at, payload, status, available_at)
+            VALUES ($id, $kind, $table, $now, $payload, 'queued', $now);
+            """, ("$id", id.ToString()), ("$kind", kind), ("$table", tableId), ("$now", now), ("$payload", payload));
+        insert.ExecuteNonQuery();
+    }
+
+    private static SqliteCommand Command(SqliteConnection connection, SqliteTransaction? transaction, string sql,
+        params (string Name, object Value)[] parameters)
+    {
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = sql;
+        foreach (var (name, value) in parameters)
+            command.Parameters.AddWithValue(name, value);
+
+        return command;
+    }
+
+    private sealed record StoredLine(Guid ProductId, string Name, int Quantity, int SentQuantity, long PriceCents, bool SendToKitchen);
+}

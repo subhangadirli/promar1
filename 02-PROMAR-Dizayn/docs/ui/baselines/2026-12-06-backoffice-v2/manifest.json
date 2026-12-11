@@ -1,0 +1,277 @@
+{
+  "schemaVersion": 1,
+  "version": "2026-12-06-backoffice-v2",
+  "status": "complete",
+  "createdUTC": "2026-12-06T15:05:55.757Z",
+  "purpose": "Owner-approved independent 8086 desktop compact production-aware product form and catalog; browser-local demo; waiter v6 unaffected.",
+  "reference": {
+    "source": "work/backoffice-design/index.html",
+    "snapshot": "source/work/backoffice-design/index.html",
+    "sha256": "ab7fa44f20c72417ae7ec4388df2a7d58ba8a6cd1158c128fbfb1d5bfa4b76fc",
+    "bytes": 1254
+  },
+  "uxStandard": {
+    "source": "work/waiter-video-design/PROMAR-POS-UX-STANDARD.md",
+    "snapshot": "PROMAR-POS-UX-STANDARD.md",
+    "sha256": "33589c50e360c2e235e6715c9f2a76e0da5a9b522a816ada6ba4cf85f71e42f2",
+    "bytes": 72232
+  },
+  "sources": [
+    {
+      "source": "work/backoffice-design/index.html",
+      "snapshot": "source/work/backoffice-design/index.html",
+      "sha256": "ab7fa44f20c72417ae7ec4388df2a7d58ba8a6cd1158c128fbfb1d5bfa4b76fc",
+      "bytes": 1254
+    },
+    {
+      "source": "work/backoffice-design/style.css",
+      "snapshot": "source/work/backoffice-design/style.css",
+      "sha256": "3051d370787ebf49b7f856ba51d27022e527bc38d703c6b5e21b88e3fae2a335",
+      "bytes": 47319
+    },
+    {
+      "source": "work/backoffice-design/interaction.js",
+      "snapshot": "source/work/backoffice-design/interaction.js",
+      "sha256": "7d955cd81510f9156699db4864783bc125fa79dda9605d3e368a05be1cc0786a",
+      "bytes": 64299
+    },
+    {
+      "source": "work/backoffice-design/serve-local-backoffice.cjs",
+      "snapshot": "source/work/backoffice-design/serve-local-backoffice.cjs",
+      "sha256": "599f59fc15aae165b8e4cfd23018c9ae1c0ce54a5f2f5e8b2feb7c3070ace709",
+      "bytes": 2673
+    },
+    {
+      "source": "work/backoffice-design/verify-compact-product-live.cjs",
+      "snapshot": "source/work/backoffice-design/verify-compact-product-live.cjs",
+      "sha256": "91b62e99b9d08a758ffb557b6c5ae9809ece86118a60ae29de9fc981838fdaba",
+      "bytes": 5715
+    },
+    {
+      "source": "work/waiter-video-design/promar-logo.svg",
+      "snapshot": "source/work/waiter-video-design/promar-logo.svg",
+      "sha256": "b802735701cb5ced425146e8d7550efed4ac074f948f493b12811c5b26bf5422",
+      "bytes": 2724
+    },
+    {
+      "source": "work/promar-brand/Inter-VariableFont_opsz,wght.ttf",
+      "snapshot": "source/work/promar-brand/Inter-VariableFont_opsz,wght.ttf",
+      "sha256": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031",
+      "bytes": 876576
+    },
+    {
+      "source": "work/promar-brand/Inter-OFL.txt",
+      "snapshot": "source/work/promar-brand/Inter-OFL.txt",
+      "sha256": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57",
+      "bytes": 4377
+    },
+    {
+      "source": "outputs/promar-backoffice-product-compact-standard.png",
+      "snapshot": "source/outputs/promar-backoffice-product-compact-standard.png",
+      "sha256": "6aef4d43d57469f35b522c13481eaf63649b5eb844d6e967784e4dfb641c5860",
+      "bytes": 98155
+    },
+    {
+      "source": "outputs/promar-backoffice-product-compact-production.png",
+      "snapshot": "source/outputs/promar-backoffice-product-compact-production.png",
+      "sha256": "56ec6d46a3a8149abf43b5c6e33f780d204f434a43323d955bd959b1737dd958",
+      "bytes": 100354
+    },
+    {
+      "source": "work/backoffice-design/verify-production-recipe.cjs",
+      "snapshot": "source/work/backoffice-design/verify-production-recipe.cjs",
+      "sha256": "51de41dc01fe39f88609ef42eb57765b460c7374a7b3434eb1816d235e62d9c0",
+      "bytes": 4196
+    },
+    {
+      "source": "outputs/promar-backoffice-product-compact-live-qa.json",
+      "snapshot": "source/outputs/promar-backoffice-product-compact-live-qa.json",
+      "sha256": "ecec97e522708a3ee0c89e15d49a4006a077a47492b79464c25b8c641e281525",
+      "bytes": 446445
+    }
+  ],
+  "renderProfile": {
+    "browser": "158.0.8127.108",
+    "node": "v24.22.3",
+    "dpr": 1,
+    "locale": "az-AZ",
+    "timezone": "Asia/Baku",
+    "reducedMotion": "reduce"
+  },
+  "conceptComparison": {
+    "standard": {
+      "differentPixels": 0,
+      "percent": 0,
+      "maxChannelDelta": 0
+    },
+    "production": {
+      "differentPixels": 0,
+      "percent": 0,
+      "maxChannelDelta": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "1366x768/list",
+      "state": "list",
+      "route": "products",
+      "viewport": {
+        "width": 1366,
+        "height": 768,
+        "deviceScaleFactor": 1
+      },
+      "status": "captured",
+      "screenshot": "screens/1366x768/list.png",
+      "sha256": "deefa74f74653ec4c43cde166a65b89bbb85c7a4759b3227ea00eb39161dc792",
+      "geometry": "geometry/1366x768/list.json",
+      "geometrySha256": "dda60678bd9cae3ac3b547bd0bcd86c64b51dccfeecdd0b7a452ad0ab3b8b222",
+      "counts": {
+        "elements": 37
+      }
+    },
+    {
+      "id": "1366x768/standard",
+      "state": "standard",
+      "route": "products",
+      "viewport": {
+        "width": 1366,
+        "height": 768,
+        "deviceScaleFactor": 1
+      },
+      "status": "captured",
+      "screenshot": "screens/1366x768/standard.png",
+      "sha256": "6aef4d43d57469f35b522c13481eaf63649b5eb844d6e967784e4dfb641c5860",
+      "geometry": "geometry/1366x768/standard.json",
+      "geometrySha256": "20769a61efb377c42467bd1b227ed981de522894359adbe5b18bbfb188026919",
+      "counts": {
+        "elements": 69
+      }
+    },
+    {
+      "id": "1366x768/production",
+      "state": "production",
+      "route": "products",
+      "viewport": {
+        "width": 1366,
+        "height": 768,
+        "deviceScaleFactor": 1
+      },
+      "status": "captured",
+      "screenshot": "screens/1366x768/production.png",
+      "sha256": "56ec6d46a3a8149abf43b5c6e33f780d204f434a43323d955bd959b1737dd958",
+      "geometry": "geometry/1366x768/production.json",
+      "geometrySha256": "08bbb11109893c1bedc769f845330a0f716c1264e43cf931c7fbaa5f223bdac7",
+      "counts": {
+        "elements": 78
+      }
+    },
+    {
+      "id": "1024x768/list",
+      "state": "list",
+      "route": "products",
+      "viewport": {
+        "width": 1024,
+        "height": 768,
+        "deviceScaleFactor": 1
+      },
+      "status": "captured",
+      "screenshot": "screens/1024x768/list.png",
+      "sha256": "76e316ee9342e1b0a2899c0cc885ef103ece87d2e7eec868ac94c00dd3b23019",
+      "geometry": "geometry/1024x768/list.json",
+      "geometrySha256": "58efb6e4854a0669216ca0fccb9ba5eb372fb398e7fa2c89176aa7c4160b6441",
+      "counts": {
+        "elements": 37
+      }
+    },
+    {
+      "id": "1024x768/standard",
+      "state": "standard",
+      "route": "products",
+      "viewport": {
+        "width": 1024,
+        "height": 768,
+        "deviceScaleFactor": 1
+      },
+      "status": "captured",
+      "screenshot": "screens/1024x768/standard.png",
+      "sha256": "b575d5aef3baa518775ce993938ce7fac0c9907a4ed4af23aaef547750a17401",
+      "geometry": "geometry/1024x768/standard.json",
+      "geometrySha256": "5d881cf0436c216b376e3b5b71060a9706f66265e01f3ca31c0c0e10453585a9",
+      "counts": {
+        "elements": 69
+      }
+    },
+    {
+      "id": "1024x768/production",
+      "state": "production",
+      "route": "products",
+      "viewport": {
+        "width": 1024,
+        "height": 768,
+        "deviceScaleFactor": 1
+      },
+      "status": "captured",
+      "screenshot": "screens/1024x768/production.png",
+      "sha256": "a3031c6f326c5d7a2fb628ee2bdd497412370be3f4303260a0b29b55a3009f17",
+      "geometry": "geometry/1024x768/production.json",
+      "geometrySha256": "1b3726bcd203ab21cb6e24d0385f0c65415616553cf7a7b9a9ed37ec2a12e855",
+      "counts": {
+        "elements": 78
+      }
+    },
+    {
+      "id": "800x600/list",
+      "state": "list",
+      "route": "products",
+      "viewport": {
+        "width": 800,
+        "height": 600,
+        "deviceScaleFactor": 1
+      },
+      "status": "captured",
+      "screenshot": "screens/800x600/list.png",
+      "sha256": "1e1c418b47ec30093f256ff4439a98da4bb89afa2d7c114b332deef022a8c062",
+      "geometry": "geometry/800x600/list.json",
+      "geometrySha256": "f44072c1ad811512828015ff6a76af57a7613a662e89c6572dd6d14a33a8da15",
+      "counts": {
+        "elements": 37
+      }
+    },
+    {
+      "id": "800x600/standard",
+      "state": "standard",
+      "route": "products",
+      "viewport": {
+        "width": 800,
+        "height": 600,
+        "deviceScaleFactor": 1
+      },
+      "status": "captured",
+      "screenshot": "screens/800x600/standard.png",
+      "sha256": "9bba498776e081ebb6654ddd29e67a89b2fca338fb8630a70402e3aa8308fd34",
+      "geometry": "geometry/800x600/standard.json",
+      "geometrySha256": "d09fd56ce422ffebe5ad2e5afaa24f2e44351dc1a6b451e2a5095afdaac0d068",
+      "counts": {
+        "elements": 69
+      }
+    },
+    {
+      "id": "800x600/production",
+      "state": "production",
+      "route": "products",
+      "viewport": {
+        "width": 800,
+        "height": 600,
+        "deviceScaleFactor": 1
+      },
+      "status": "captured",
+      "screenshot": "screens/800x600/production.png",
+      "sha256": "6c4a8eb6a809aad48bf425841a74f10e29b4211a1482aba2d2d0fa1291c1f1cc",
+      "geometry": "geometry/800x600/production.json",
+      "geometrySha256": "13b7879464a60cbcb969b5e4aa2d4f6a5656a109aa74f7c20f28a702ac6a3e1d",
+      "counts": {
+        "elements": 78
+      }
+    }
+  ]
+}

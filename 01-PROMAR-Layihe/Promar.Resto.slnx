@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/Promar.Contracts/Promar.Contracts.csproj" />
+  <Project Path="src/Promar.Cloud.Api/Promar.Cloud.Api.csproj" />
+  <Project Path="src/Promar.Pos.Service/Promar.Pos.Service.csproj" />
+  <Project Path="src/Promar.Pos.Wpf/Promar.Pos.Wpf.csproj" />
+  <Project Path="src/Promar.BackOffice.Desktop/Promar.BackOffice.Desktop.csproj" />
+</Solution>

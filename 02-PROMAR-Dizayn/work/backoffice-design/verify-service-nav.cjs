@@ -1,0 +1,17 @@
+// Servis parent and two independent blank child sections.
+const assert=require('node:assert/strict');
+const {chromium}=require('C:/Users/Администратор/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+(async()=>{const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});try{
+ const p=await b.newPage({viewport:{width:1366,height:768}});await p.goto('http://localhost:8086/');
+ const service=p.getByRole('button',{name:'Servis',exact:true}),parent=p.getByRole('button',{name:'Menyu və məhsullar',exact:true}),personal=p.getByRole('button',{name:'Personal',exact:true}),equip=p.getByRole('link',{name:'Avadanlıqlar',exact:true}),db=p.getByRole('link',{name:'Database',exact:true});
+ assert.deepEqual(await p.locator('#navigation>.nav-item').allTextContents(),['Menyu və məhsullar','Personal','Servis','Hesabat']);
+ assert.equal(await service.getAttribute('aria-expanded'),'false');assert.equal(await equip.isVisible(),false);
+ await p.locator('#catalog-search').fill('Latte');await p.locator('.product-control').click();await service.click();await p.locator('.nav-service[aria-current=page]').waitFor();
+ assert.equal(await service.getAttribute('aria-expanded'),'true');assert.deepEqual(await p.locator('#service-subnav .nav-sub-link').allTextContents(),['Avadanlıqlar','Database']);assert.equal(await personal.getAttribute('aria-current'),null);
+ for(const [link,route,label] of [[equip,'equipment','Avadanlıqlar'],[db,'database','Database']]){await link.click();await p.locator('#service-subnav [aria-current=page]').waitFor();assert.match(p.url(),new RegExp('#'+route+'$'));assert.match(await p.locator('.module-context').innerText(),new RegExp(label+'$'));if(route==='equipment')assert.equal(await p.locator('.equipment-table').count(),1);else assert.equal(await p.locator('.db-page').count(),1);}
+ await service.click();assert.equal(await service.getAttribute('aria-expanded'),'false');assert.match(p.url(),/#service$/);assert.equal(await db.isVisible(),false);
+ for(const [w,h] of [[1366,768],[1024,768],[800,600]]){await p.setViewportSize({width:w,height:h});await p.locator('#sidebar-toggle').click();assert.equal((await service.boundingBox()).width,36);assert.equal((await service.boundingBox()).height,36);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),w);await service.press('Enter');await p.locator('.equipment-table').waitFor();assert.equal(await service.getAttribute('aria-expanded'),'false');assert.equal(await db.isVisible(),false);await p.locator('#sidebar-toggle').click();assert.equal(await service.getAttribute('aria-expanded'),'true');assert.equal(await db.isVisible(),true);await db.press('Enter');await p.locator('#service-subnav a[href="#database"][aria-current=page]').waitFor();}
+ await parent.click();await p.locator('#catalog-search').waitFor();assert.equal(await p.locator('#catalog-search').inputValue(),'Latte');assert.match(await p.locator('.selected-status').innerText(),/Latte/);
+ await p.goto('http://localhost:8086/#equipment');await p.reload();assert.equal(await equip.getAttribute('aria-current'),'page');assert.equal(await service.getAttribute('aria-expanded'),'true');assert.equal(await p.locator('.equipment-table').count(),1);
+ console.log('PASS: service parent, ordered Avadanlıqlar/Database, blank routes, collapse/rail/keyboard, catalog state and direct route.');
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
