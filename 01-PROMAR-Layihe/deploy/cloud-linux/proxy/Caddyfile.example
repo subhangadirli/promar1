@@ -1,0 +1,35 @@
+# Caddy reverse proxy example for PROMAR Restoran Cloud API + Back-office
+# Copy to /etc/caddy/Caddyfile and replace pos.example.az with your real domain.
+# Caddy obtains and renews Let's Encrypt HTTPS certificates automatically.
+
+pos.example.az {
+	encode zstd gzip
+
+	request_body {
+		max_size 1MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	reverse_proxy 127.0.0.1:5081 {
+		health_uri /api/health/ready
+		health_interval 30s
+		health_timeout 5s
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+
+	log {
+		output file /var/log/caddy/promar-access.log {
+			roll_size 20MiB
+			roll_keep 10
+		}
+	}
+}

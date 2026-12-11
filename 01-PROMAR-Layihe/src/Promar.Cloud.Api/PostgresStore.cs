@@ -20,6 +20,21 @@ internal sealed class PostgresStore(NpgsqlDataSource dataSource)
     private static readonly string DummyPasswordHash = SecretHash.HashPassword("promar-timing-guard-placeholder");
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    public async Task<bool> CheckConnectionAsync(CancellationToken ct)
+    {
+        try
+        {
+            await using var connection = await dataSource.OpenConnectionAsync(ct);
+            await using var command = new NpgsqlCommand("SELECT 1;", connection) { CommandTimeout = 3 };
+            await command.ExecuteScalarAsync(ct);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public async Task InitializeAsync(CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);

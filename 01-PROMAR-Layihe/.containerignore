@@ -1,0 +1,15 @@
+.git
+.tools
+.vs
+artifacts
+**/bin
+**/obj
+**/node_modules
+**/dist
+*.user
+*.sqlite*
+*.db*
+.env
+.env.*
+appsettings.Local.json
+appsettings.Production.json

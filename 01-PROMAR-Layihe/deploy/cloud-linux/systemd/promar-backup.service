@@ -1,0 +1,17 @@
+[Unit]
+Description=PROMAR PostgreSQL Daily Backup
+After=postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=oneshot
+User=promar
+Group=promar
+EnvironmentFile=/etc/promar/cloud.env
+ExecStart=/opt/promar/scripts/backup-postgres.sh
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/backups/promar
+UMask=0077
+SyslogIdentifier=promar-backup

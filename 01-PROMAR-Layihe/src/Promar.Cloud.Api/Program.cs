@@ -1,3 +1,5 @@
+using System.Net;
+using Microsoft.AspNetCore.HttpOverrides;
 using Npgsql;
 using Promar.Cloud.Api;
 using Promar.Contracts;
@@ -26,12 +28,54 @@ if (!builder.Environment.IsDevelopment())
 }
 
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1024 * 1024);
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    var trusted = builder.Configuration["Cloud:TrustedProxies"];
+    if (!string.IsNullOrWhiteSpace(trusted))
+    {
+        foreach (var raw in trusted.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (raw.Contains('/'))
+            {
+                if (!System.Net.IPNetwork.TryParse(raw, out var network))
+                    throw new InvalidOperationException($"Invalid CIDR in Cloud__TrustedProxies: '{raw}'.");
+                options.KnownIPNetworks.Add(network);
+            }
+            else
+            {
+                if (!IPAddress.TryParse(raw, out var address))
+                    throw new InvalidOperationException($"Invalid IP in Cloud__TrustedProxies: '{raw}'.");
+                options.KnownProxies.Add(address);
+            }
+        }
+    }
+});
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(database));
 builder.Services.AddSingleton<PostgresStore>();
 builder.Services.AddSingleton(_ => new AuthRateLimiter(maxFailures: 10, windowMinutes: 15));
 
 var app = builder.Build();
+app.UseForwardedHeaders();
+app.Use(async (context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        var headers = context.Response.Headers;
+        headers["X-Content-Type-Options"] = "nosniff";
+        headers["X-Frame-Options"] = "DENY";
+        headers["Referrer-Policy"] = "same-origin";
+        if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+            headers["Cache-Control"] = "no-store";
+        else if (context.Response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true &&
+                 !headers.ContainsKey("Cache-Control"))
+            headers["Cache-Control"] = "no-cache";
+        return Task.CompletedTask;
+    });
+    await next();
+});
 app.UseExceptionHandler();
 app.Use(async (context, next) =>
 {
@@ -47,13 +91,26 @@ app.Use(async (context, next) =>
 if (app.Environment.WebRootFileProvider.GetFileInfo("index.html").Exists)
 {
     app.UseDefaultFiles();
-    app.UseStaticFiles();
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        OnPrepareResponse = ctx =>
+        {
+            if (ctx.File.Name.Equals("index.html", StringComparison.OrdinalIgnoreCase))
+                ctx.Context.Response.Headers["Cache-Control"] = "no-cache";
+            else if (ctx.Context.Request.Path.StartsWithSegments("/assets", StringComparison.OrdinalIgnoreCase))
+                ctx.Context.Response.Headers["Cache-Control"] = "public, max-age=31536000, immutable";
+        }
+    });
     app.MapFallbackToFile("index.html");
 }
 
 var access = new PilotAccess(adminKey, posKey, app.Environment.IsDevelopment());
 var api = app.MapGroup("/api");
 api.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+api.MapGet("/health/ready", async (PostgresStore db, CancellationToken ct) =>
+    await db.CheckConnectionAsync(ct)
+        ? Results.Ok(new { status = "ready", database = "postgresql" })
+        : Results.Json(new { status = "unavailable", database = "postgresql" }, statusCode: StatusCodes.Status503ServiceUnavailable));
 
 api.MapGet("/auth/status", async (PostgresStore store, CancellationToken ct) =>
     Results.Ok(new AuthStatusDto(!await store.HasBackOfficeUsersAsync(ct))));

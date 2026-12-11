@@ -1,0 +1,35 @@
+[Unit]
+Description=PROMAR Restoran Cloud API and Back-office
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=promar
+Group=promar
+WorkingDirectory=/opt/promar/cloud
+EnvironmentFile=/etc/promar/cloud.env
+ExecStart=/usr/bin/dotnet /opt/promar/cloud/Promar.Cloud.Api.dll --urls http://127.0.0.1:5081
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+SyslogIdentifier=promar-cloud
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

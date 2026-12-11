@@ -1,0 +1,61 @@
+# Podman Compose stack for PROMAR Cloud API + PostgreSQL
+# Run from 01-PROMAR-Layihe/deploy/cloud-linux/:
+#   cp systemd/cloud.env.example .env   # then replace all placeholders
+#   podman compose up -d --build
+#
+# Note: Promar.Cloud.Api binds ONLY to 127.0.0.1:5081 on the host.
+# Place Caddy or Nginx in front of 127.0.0.1:5081 to terminate HTTPS.
+
+services:
+  postgres:
+    image: docker.io/library/postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-promar}
+      POSTGRES_USER: ${POSTGRES_USER:-promar_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - promar_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - promar_internal
+
+  cloud-api:
+    build:
+      context: ../..
+      dockerfile: deploy/cloud-linux/Containerfile
+    image: localhost/promar-cloud:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://0.0.0.0:5081
+      ConnectionStrings__Promar: Host=postgres;Port=5432;Database=${POSTGRES_DB:-promar};Username=${POSTGRES_USER:-promar_app};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      Cloud__PosKey: ${Cloud__PosKey:?Set Cloud__PosKey (32+ chars) in .env}
+      Cloud__AdminKey: ${Cloud__AdminKey:-}
+      Cloud__BootstrapAdminLogin: ${Cloud__BootstrapAdminLogin:-admin}
+      Cloud__BootstrapAdminPassword: ${Cloud__BootstrapAdminPassword:-}
+      Cloud__BootstrapAdminName: ${Cloud__BootstrapAdminName:-Sistem Administratoru}
+      Cloud__TrustedProxies: ${Cloud__TrustedProxies:-127.0.0.1,::1,10.88.0.0/16,10.89.0.0/16}
+    ports:
+      - "127.0.0.1:5081:5081"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - promar_internal
+
+volumes:
+  promar_pgdata:
+
+networks:
+  promar_internal:
+    internal: false
