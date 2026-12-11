@@ -107,14 +107,14 @@ internal sealed class PosStore(PosOptions options) : IDisposable
     {
         using var connection = Open();
         using var select = Command(connection, null, """
-            SELECT t.id, t.name, COALESCE(SUM(l.quantity * l.unit_price_cents), 0)
+            SELECT t.id, t.name, COALESCE(SUM(l.quantity * l.unit_price_cents), 0), COUNT(l.product_id)
             FROM pos_tables t LEFT JOIN order_lines l ON l.table_id = t.id
             GROUP BY t.id, t.name ORDER BY t.id;
             """);
         using var reader = select.ExecuteReader();
         var tables = new List<TableDto>();
         while (reader.Read())
-            tables.Add(new TableDto(reader.GetInt32(0), reader.GetString(1), Money.FromCents(reader.GetInt64(2))));
+            tables.Add(new TableDto(reader.GetInt32(0), reader.GetString(1), Money.FromCents(reader.GetInt64(2)), reader.GetInt32(3)));
 
         return tables;
     }

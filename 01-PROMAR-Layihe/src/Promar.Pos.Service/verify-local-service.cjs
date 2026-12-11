@@ -15,7 +15,8 @@ const products = [
   { id: randomUUID(), name: 'A', category: 'Yemək', price: 1.10, sendToKitchen: true, active: true },
   { id: randomUUID(), name: 'B', category: 'Yemək', price: 2.25, sendToKitchen: true, active: true },
   { id: randomUUID(), name: 'C', category: 'Yemək', price: 3.30, sendToKitchen: true, active: true },
-  { id: randomUUID(), name: 'D', category: 'Yemək', price: 4.45, sendToKitchen: true, active: true }
+  { id: randomUUID(), name: 'D', category: 'Yemək', price: 4.45, sendToKitchen: true, active: true },
+  { id: randomUUID(), name: 'Su', category: 'İçki', price: 0, sendToKitchen: false, active: true }
 ];
 
 function listen(server) {
@@ -147,8 +148,19 @@ async function main() {
     const change = (productId, delta, code) => post('/api/orders/1/items', { productId, delta }, code);
     await start();
     assert.equal((await fetch(`${serviceUrl}/api/catalog`)).status, 401);
-    assert.equal((await post('/api/sync')).products, 4);
-    assert.equal((await api('/api/catalog')).length, 4);
+    assert.equal((await post('/api/sync')).products, 5);
+    assert.equal((await api('/api/catalog')).length, 5);
+
+    // Zero-priced open order must report lineCount > 0 so tables with complimentary items stay open.
+    await post('/api/orders/4/items', { productId: products[4].id, delta: 1 });
+    const tablesWithZero = await api('/api/tables');
+    const table4 = tablesWithZero.find(t => t.id === 4);
+    const table5 = tablesWithZero.find(t => t.id === 5);
+    assert.equal(table4.total, 0);
+    assert.equal(table4.lineCount, 1);
+    assert.equal(table5.lineCount, 0);
+    await post('/api/orders/4/items', { productId: products[4].id, delta: -1 });
+    assert.equal((await api('/api/tables')).find(t => t.id === 4).lineCount, 0);
 
     for (const product of products.slice(0, 3)) await change(product.id, 1);
     const first = await post('/api/orders/1/kitchen');
@@ -195,7 +207,7 @@ async function main() {
     await start();
     assert.deepEqual(await post('/api/orders/1/checkout', payment), closed);
     assert.equal((await api('/api/orders/1')).lines.length, 0);
-    assert.equal((await api('/api/catalog')).length, 4);
+    assert.equal((await api('/api/catalog')).length, 5);
     assert.equal((await api('/api/print-jobs')).find(job => job.id === first.jobId).status, 'uncertain');
     await post(`/api/print-jobs/${first.jobId}/retry`, undefined, 409);
     cloudOnline = true;

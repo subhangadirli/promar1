@@ -72,9 +72,9 @@ internal sealed record Product(Guid Id, string Name, string Category, decimal Pr
     public string PriceText => PosAmount.Format(Price);
 }
 
-internal sealed record Table(int Id, string Name, decimal Total)
+internal sealed record Table(int Id, string Name, decimal Total, int LineCount = 0)
 {
-    public bool HasOrder => Total > 0;
+    public bool HasOrder => LineCount > 0 || Total > 0;
     public string StateText => HasOrder ? "Açıq" : "Boş";
     public string TotalText => HasOrder ? PosAmount.Format(Total) : "";
 }

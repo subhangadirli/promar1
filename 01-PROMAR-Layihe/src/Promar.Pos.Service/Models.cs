@@ -24,7 +24,7 @@ public sealed class PrinterOptions
 }
 
 public sealed record ProductDto(Guid Id, string Name, string Category, decimal Price, bool SendToKitchen, bool Active);
-public sealed record TableDto(int Id, string Name, decimal Total);
+public sealed record TableDto(int Id, string Name, decimal Total, int LineCount = 0);
 public sealed record OrderLineDto(Guid ProductId, string Name, int Quantity, int SentQuantity, decimal UnitPrice);
 public sealed record OrderDto(int TableId, IReadOnlyList<OrderLineDto> Lines, decimal Total);
 public sealed record ChangeItemRequest(Guid ProductId, int Delta);
